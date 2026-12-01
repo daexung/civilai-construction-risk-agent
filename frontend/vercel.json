@@ -1,20 +1,21 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": null,
-  "installCommand": "",
-  "buildCommand": "",
-  "outputDirectory": "maintenance",
+  "functions": { "api/[...path].js": { "maxDuration": 150 } },
   "routes": [
     {
-      "src": "/api(?:/.*)?",
-      "status": 503,
-      "headers": { "Cache-Control": "no-store" }
+      "src": "/(?:admin|api/admin)(?:/.*)?",
+      "headers": { "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "private, no-store" },
+      "continue": true
     },
     {
-      "src": "/.*",
-      "dest": "/index.html",
-      "status": 503,
-      "headers": { "Cache-Control": "no-store" }
-    }
+      "src": "/(?:chat|auth|trial|terms|privacy)(?:/.*)?",
+      "headers": { "X-Robots-Tag": "noindex, follow" },
+      "continue": true
+    },
+    { "src": "/guide/?", "dest": "/guide/index.html" },
+    { "src": "/examples/?", "dest": "/examples/index.html" },
+    { "handle": "filesystem" },
+    { "src": "/api/.*", "dest": "/api/[...path]" },
+    { "src": "/.*", "dest": "/app-shell.html" }
   ]
 }
