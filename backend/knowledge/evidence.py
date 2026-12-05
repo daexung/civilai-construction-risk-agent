@@ -8,6 +8,7 @@
 - 결과에 시각이 없다. 같은 입력이면 같은 JSON이다.
 """
 import argparse
+import copy
 import hashlib
 import json
 import sys
@@ -78,6 +79,7 @@ def traverse(starts, outgoing, max_depth):
 class Reader:
     def __init__(self, conn, chunk_set_id=DEFAULT_CS):
         self.c = conn
+        self._memo = {}
         if chunk_set_id not in PINNED:
             raise ValueError(f'허용하지 않는 청킹 묶음: {chunk_set_id} (허용: {sorted(PINNED)})')
         row = self.q('select release_id, status, input_sha256, config from rag_knowledge.chunk_sets where chunk_set_id=%s', chunk_set_id)
@@ -97,7 +99,12 @@ class Reader:
         self._ch, self._links, self._sec, self._node = {}, {}, {}, {}
 
     def q(self, sql, *a):
-        return self.c.execute(sql, a).fetchall()
+        # 고정 릴리스(PINNED, complete)만 읽으므로 같은 질의의 결과는 바뀌지 않는다. 원격 DB 왕복(약 35ms)을 줄이려 기억해 둔다.
+        # ponytail: 프로세스 수명 동안 무한 기억. 메모리가 문제 되면 LRU로, 첫 질문 속도가 문제 되면 조회 묶기·시작 시 적재로.
+        key = (sql, repr(a))
+        if key not in self._memo:
+            self._memo[key] = self.c.execute(sql, a).fetchall()
+        return copy.deepcopy(self._memo[key])  # 호출부가 JSON 값(dict)을 고쳐도 기억한 원본은 그대로 둔다
 
     # --- 기본 조회 ---
     def chunks(self, ids):

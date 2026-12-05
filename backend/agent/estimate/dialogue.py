@@ -1124,8 +1124,14 @@ def _run_turn(state: DialogueState, request: dict, generate=None, clock=time.mon
         policy = "llm" if use_llm else "rule"
         if knowledge_qa:
             working['route'] = 'qa'
-            v2_qa = _v2_qa_requests(message)
-            if v2_qa:
+            v2_qa = None if os.environ.get("AGENT_LOOP") == "on" else _v2_qa_requests(message)
+            if os.environ.get("AGENT_LOOP") == "on":  # v3 도구 루프 시험판(기본 꺼짐). 라우터 v2 호출을 건너뛴다
+                from backend.agent.v3 import consult
+                loop = consult.ask(message)
+                result = {"status": "ok", "data": {"knowledge": consult.to_knowledge(loop), "sections": [],
+                                                   "v3_loop": {k: loop[k] for k in ("status", "calls", "steps", "errors")}},
+                          "missing": [], "rejected": {}, "revision": None}
+            elif v2_qa:
                 from backend.agent.v2 import qa as v2qa
                 out = v2qa.ask(message, v2_qa)
                 result = {"status": "ok", "data": {"knowledge": out["knowledge"], "sections": [], "v2_qa": out["trace"]},
