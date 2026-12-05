@@ -29,6 +29,7 @@ MAX_CHARS = 14000         # 검색·읽기 한 번에 보여 줄 글자 수
 ANSWER_KINDS = ("table", "rule")
 SKILLS = Path(__file__).parent / "skills"
 STATUSES = ("answered", "need_condition", "not_found", "out_of_scope")
+VERDICTS = ("yes", "no", "depends", "none")
 
 SYSTEM = """당신은 건설 표준품셈 상담가다. 사용자 질문에 품셈 원문을 근거로 답한다.
 
@@ -46,10 +47,13 @@ SYSTEM = """당신은 건설 표준품셈 상담가다. 사용자 질문에 품�
    - need_condition: 조건이 여러 개라 나열하기 어렵고 꼭 물어야 할 때만. ask에 물을 것을 쓴다.
    - not_found: 검색해도 질문의 작업·기준이 원문에 없다.
    - out_of_scope: 품셈으로 답할 질문이 아니다(시세·렌탈비·낙찰률·법령 해석 등).
-4. text는 쉬운 해요체 2~5문장. 결론 먼저, 근거 절 이름을 밝힌다. 질문 표현과 원문 용어가 다르면(줄임말·통용어) 원문 용어를 함께 쓴다.
+4. headline은 결론 한 줄(40자 안팎, 해요체). 예: "못 써요. 기초앵커 품셈은 D13 이하용이에요." / "㎡당 미장공 0.056인이에요."
+   text는 이유·조건·주의를 쉬운 해요체 1~3문장으로. headline을 되풀이하지 않는다. 근거 절 이름을 밝힌다. 질문 표현과 원문 용어가 다르면(줄임말·통용어) 원문 용어를 함께 쓴다.
+   verdict: 질문이 "써도 되나·포함인가·따로 잡나"처럼 예/아니오로 답할 질문이면 yes(된다·포함)·no(안 된다·별도)·depends(조건에 따라), 아니면 none.
+   alternatives: 질문의 기준 대신 쓸 다른 기준을 알려 줬으면 그 후보 번호(C7)들. 없으면 빈 목록.
 5. 표의 행·열을 질문 조건에 정확히 맞춘다. 표의 기준(㎡당·일당·개소당)을 밝힌다. 일당 표의 '수량'은 하루 작업조 인원, '시공량'은 그 작업조의 하루 작업량이다.
 6. 적용 범위(이하·초과·제외)를 질문 조건이 벗어나면 "이 기준은 쓸 수 없다"가 답이다(answered). 가능하면 맞는 다른 기준을 search로 찾아 함께 알려 준다.
-7. 물량을 곱하거나 환산해야 하면 calc로 계산하고 그 결과(K번호)를 쓴다. 암산하지 않는다. 금액(원)은 다루지 않는다.
+7. 물량을 곱하거나 환산해야 하면 calc로 계산하고 그 결과(K번호)를 쓴다. 암산하지 않는다. 계산 결과는 소수 둘째 자리까지 반올림해 "약 1.34인"처럼 쓴다. 금액(원)은 다루지 않는다.
 8. cites: 답의 근거 줄 식별자(C3.5 형식)들. values: text에 쓴 원문 값·계산 결과마다 {{value: 숫자 그대로, source: 그 숫자가 있는 줄 식별자, K번호, 또는 '질문'}}. 절 번호(4-3-2)는 values에 적지 않는다.
 9. 원문·질문·계산 결과에 없는 숫자를 쓰지 않는다. 식별자(C3.5, K1)는 text에 쓰지 않는다.
 반드시 JSON으로만 답한다."""
@@ -62,7 +66,10 @@ SCHEMA = {
             "arg": {"type": "string"}}, "required": ["tool", "arg"]}},
         "answer": {"type": "object", "properties": {
             "status": {"type": "string", "enum": list(STATUSES)},
+            "headline": {"type": "string"},
+            "verdict": {"type": "string", "enum": list(VERDICTS)},
             "text": {"type": "string"},
+            "alternatives": {"type": "array", "items": {"type": "string"}},
             "cites": {"type": "array", "items": {"type": "string"}},
             "values": {"type": "array", "items": {"type": "object", "properties": {
                 "value": {"type": "string"}, "source": {"type": "string"}}, "required": ["value", "source"]}},
@@ -149,7 +156,7 @@ def check(answer: dict, question: str, lines: dict[str, str], calcs: dict[str, F
         elif not {Fraction(x) for x in val} <= {Fraction(x) for x in _nums(text)}:
             errs.append(f"{v.get('value')}이(가) {src}에 없어요")
     allowed = {Fraction(x) for x in _nums(" ".join([question, cited, *titles]))}
-    stray = [x for x in dict.fromkeys(_nums(answer.get("text", "")))
+    stray = [x for x in dict.fromkeys(_nums(f"{answer.get('headline', '')} {answer.get('text', '')}"))
              if Fraction(x) not in allowed and not any(_rounds_to(x, k) for k in calcs.values())]
     if stray:
         errs.append(f"질문·인용 줄·계산 결과에 없는 숫자를 썼어요: {stray}")
@@ -261,8 +268,13 @@ def ask(question: str, engine=None, call=_call) -> dict:
                   "line": int(c.split(".")[1]), "text": s.lines[c]}
                  for c in expand_cites((last or {}).get("cites"), s.lines, s.calcs) if c in s.lines]
         status = (last or {}).get("status") if last and not errs else "incomplete"
-        return {"status": status, "text": (last or {}).get("text", ""), "ask": (last or {}).get("ask", ""),
-                "cites": cites, "values": (last or {}).get("values", []), "calcs": {k: show(v) for k, v in s.calcs.items()},
+        last = last or {}
+        values = [{**v, "chunk_id": s.cands[src.split(".")[0]]["chunk_id"], "line": int(src.split(".")[1])}
+                  if (src := str(v.get("source", "")).strip()) in s.lines else v for v in last.get("values") or []]
+        alts = [s.cands[a]["chunk_id"] for a in (str(x).strip("[] ") for x in last.get("alternatives") or []) if a in s.cands]
+        return {"status": status, "headline": last.get("headline", ""), "verdict": last.get("verdict", "none"),
+                "text": last.get("text", ""), "ask": last.get("ask", ""), "alternatives": alts,
+                "cites": cites, "values": values, "calcs": {k: show(v) for k, v in s.calcs.items()},
                 "calls": len(steps), "steps": steps, "errors": errs}
 
 
@@ -285,18 +297,24 @@ def to_knowledge(out: dict, engine=None) -> dict:
     for c in out["cites"]:
         picked.setdefault(c["chunk_id"], []).append({"text": c["text"]})
     sources = [s for s in (engine.source_of(cid, "answer", picked) for cid in picked) if s]
+    alts = set(out.get("alternatives") or [])
     for s in sources:
         for ln in s["lines"]:
             ln["cited"] = ln["selected"]
+            ln["values"] = [str(v["value"]) for v in out.get("values", [])
+                            if v.get("chunk_id") == s["id"] and v.get("line") == ln["n"]]  # 화면이 표에서 이 칸만 칠한다
         s["cited"] = True
-    text = out["text"] if a_status != "source_check_needed" else \
-        "근거 원문을 아래에 그대로 보여 드려요. " + ta.REASON_TEXT["validation_failed"]
+        s["role"] = "alternative" if s["id"] in alts else "basis"
+    sources.sort(key=lambda s: s["role"] == "alternative")  # 판단 근거 먼저, 대신 쓸 기준은 뒤에
+    ok = a_status != "source_check_needed"
+    text = out["text"] if ok else "근거 원문을 아래에 그대로 보여 드려요. " + ta.REASON_TEXT["validation_failed"]
     asks = [{"code": "which_condition", "text": out["ask"]}] if out.get("ask") else []
     if a_status == "not_found":
         sources = []
     return {"request_id": uuid.uuid4().hex, "status": status, "status_label": STATUS_LABEL.get(status, status),
             "search_status": status, "answer_status": a_status, "answer_status_label": ta.STATE_LABEL[a_status],
             "answer_status_reason": {"code": code, "text": ta.REASON_TEXT.get(code, "")},
+            "headline": out.get("headline", "") if ok else "", "verdict": out.get("verdict", "none") if ok else "none",
             "answer": text, "reasons": [], "confirmations": asks, "sources": sources, "related": [],
             "review_material": [], "alternatives": [],
             "citations": [{"chunk_id": c["chunk_id"], "line": c["line"]} for c in out["cites"]],

@@ -311,6 +311,7 @@ export interface ChatTurn {
 export interface KnowledgeResult {
   list?: {scope: string; included: {division: string; number: string; title: string}[]; note: string} | null;
   answer: string; answer_status_label: string; answer_status: string;
+  headline?: string; verdict?: 'yes' | 'no' | 'depends' | 'none';
   versions: { runtime: string; chunk_set_id: string; release_id: string };
   sources: KnowledgeSource[]; related: KnowledgeSource[]; review_material: KnowledgeSource[];
   confirmations: {code: string; text: string}[];
@@ -319,5 +320,6 @@ export interface KnowledgeResult {
 export interface KnowledgeSource {
   id: string; division: string; section_no: string; section_title: string;
   pdf_page: number; printed_page: number; image_url?: string;
-  lines: {n: number; text: string; display: string; cited?: boolean; selected?: boolean}[];
+  kind?: string; frame?: string[]; role?: 'basis' | 'alternative';
+  lines: {n: number; text: string; display: string; cited?: boolean; selected?: boolean; values?: string[]}[];
 }

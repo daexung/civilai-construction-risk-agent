@@ -36,6 +36,7 @@ def test_check_allows_rounding_section_numbers_and_question_values():
 
 def test_check_catches_made_up_numbers_and_bad_cites():
     assert any("없는 숫자" in e for e in c.check(ans(text="0.07인이에요."), "q", LINES, {}))
+    assert any("없는 숫자" in e for e in c.check(ans(headline="0.07인이에요."), "q", LINES, {}))  # 결론 줄도 검사
     assert any("C1.1에 없어요" in e for e in c.check(ans(values=[{"value": "0.07", "source": "C1.1"}]), "q", LINES, {}))
     assert any("보여 준 적 없는" in e for e in c.check(ans(cites=["C9.1"]), "q", LINES, {}))
     assert any("보여 준 적 없는" in e for e in c.check(ans(cites=["C9"]), "q", LINES, {}))
