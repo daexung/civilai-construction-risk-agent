@@ -14,6 +14,9 @@ export type PumsemData = {
 };
 export const PUMSEM_PAGES = PAGES as PumsemData[];
 
+// 원문 판·정오표가 바뀌면 이 줄만 고친다.
+export const PUMSEM_EDITION = '2026 건설공사 표준품셈 (정오표 1차 반영)';
+
 const LIST_META = {
   title: '품셈 찾아보기 — 2026 건설공사 표준품셈 공종별 기준',
   description: '2026 건설공사 표준품셈의 공종별 인력·시공량 기준을 원문 표와 함께 확인하고, 내 조건으로 견적을 계산해 보세요.',
@@ -24,7 +27,7 @@ export function pumsemMeta(page: PumsemData | null) {
   const people = page.table ? page.table.rows.map(row => `${row[0]} ${row[2]}${row[1]}`).join('·') : '';
   return {
     title: `${page.title} 품셈 (${page.division} ${page.no}) — 2026 표준품셈 | 건셈`,
-    description: `${page.division} ${page.no} ${page.title} ${page.basis ?? ''} 기준${people ? `: ${people}` : ''}. 원문 표·주석(${page.printed_page}쪽)과 함께 확인하고 내 조건으로 계산해 보세요.`,
+    description: `2026 표준품셈 ${page.division} ${page.no} ${page.title} ${page.basis ?? ''} 기준${people ? `: ${people}` : ''}. 원문 표·주석(${page.printed_page}쪽)과 함께 확인하고 내 조건으로 계산해 보세요.`,
   };
 }
 
@@ -53,6 +56,7 @@ function Detail({ page }: { page: PumsemData }) {
     <h1>{page.title}</h1>
     <p className="help-lead">{page.summary}</p>
     <dl className="ps-facts">
+      <div><dt>적용 기준</dt><dd>{PUMSEM_EDITION}</dd></div>
       <div><dt>부문·절</dt><dd>{page.division}부문 {page.no}</dd></div>
       <div><dt>원문 위치</dt><dd>{page.chapter} · {page.printed_page}쪽</dd></div>
       {page.history && <div><dt>제정·보완</dt><dd>{page.history}</dd></div>}
