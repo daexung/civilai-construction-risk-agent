@@ -4,6 +4,7 @@ import './index.css';
 import App from './App';
 import Landing from './landing/Landing';
 import HelpPage from './help/HelpPages';
+import PumsemPage from './pumsem/PumsemPages';
 import { trackPage } from './analytics';
 
 const OwnerDashboard = lazy(() => import('./OwnerDashboard'));
@@ -14,6 +15,9 @@ const ownerDashboard = window.location.pathname === '/admin' || window.location.
 const publicPage = window.location.pathname.replace(/\/$/, '');
 if ((publicPage === '/guide' || publicPage === '/examples') && container.dataset.prerendered === publicPage.slice(1)) {
   hydrateRoot(container, <React.StrictMode><HelpPage page={publicPage === '/guide' ? 'guide' : 'examples'} /></React.StrictMode>);
+} else if (container.dataset.prerendered?.startsWith('pumsem')) {
+  const slug = container.dataset.prerendered.split('/')[1] ?? null;
+  hydrateRoot(container, <React.StrictMode><PumsemPage slug={slug} /></React.StrictMode>);
 } else if (prerenderedHome) {
   trackPage('/');
   hydrateRoot(container,

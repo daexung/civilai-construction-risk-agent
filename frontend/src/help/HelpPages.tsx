@@ -12,27 +12,30 @@ const sections = [
   ['result', '결과 확인하기'], ['usage', '이용·저장·다운로드'], ['faq', '자주 묻는 질문'],
 ];
 
-function HelpLayout({ page, children }: { page: PublicPage; children: React.ReactNode }) {
+type PageMeta = { title: string; description: string };
+
+export function HelpLayout({ path, meta, children }: { path: string; meta: PageMeta; children: React.ReactNode }) {
   useEffect(() => {
-    const meta = PUBLIC_PAGE_META[page];
     document.title = meta.title;
     document.querySelector('meta[name="description"]')?.setAttribute('content', meta.description);
-    document.querySelector('link[rel="canonical"]')?.setAttribute('href', `https://www.geonsem.com/${page}`);
-    trackPage(`/${page}`);
-  }, [page]);
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', `https://www.geonsem.com${encodeURI(path)}`);
+    trackPage(path);
+  }, [path, meta]);
+  const current = (href: string) => (path === href || path.startsWith(`${href}/`) ? 'page' : undefined);
   return <div className="civil-landing help-site">
     <a className="lp-skip" href="#help-main">본문으로 건너뛰기</a>
     <header className="lp-header"><div className="lp-container lp-header-inner">
       <a className="lp-wordmark" href="/" aria-label="건셈 홈">건셈</a>
       <nav aria-label="주 메뉴">
-        <a href="/guide" aria-current={page === 'guide' ? 'page' : undefined}>사용 가이드</a>
-        <a href="/examples" aria-current={page === 'examples' ? 'page' : undefined}>질문 예시</a>
+        <a href="/pumsem" aria-current={current('/pumsem')}>품셈 찾아보기</a>
+        <a href="/guide" aria-current={current('/guide')}>사용 가이드</a>
+        <a href="/examples" aria-current={current('/examples')}>질문 예시</a>
         <a className="lp-button help-start" href="/chat">질문 시작</a>
       </nav>
     </div></header>
     <main id="help-main">{children}</main>
     <footer className="lp-container help-footer"><a className="lp-wordmark" href="/">건셈</a>
-      <nav aria-label="하단 메뉴"><a href="/guide">사용 가이드</a><a href="/examples">질문 예시</a><a href="/terms">이용약관</a><a href="/privacy">개인정보 처리방침</a></nav>
+      <nav aria-label="하단 메뉴"><a href="/pumsem">품셈 찾아보기</a><a href="/guide">사용 가이드</a><a href="/examples">질문 예시</a><a href="/terms">이용약관</a><a href="/privacy">개인정보 처리방침</a></nav>
       <p>견적은 참고용 초안입니다. 실제 적용 전 조건과 산출근거를 확인해 주세요.</p>
     </footer>
   </div>;
@@ -114,5 +117,5 @@ function Examples() {
 }
 
 export default function HelpPage({ page }: { page: PublicPage }) {
-  return <HelpLayout page={page}>{page === 'guide' ? <Guide /> : <Examples />}</HelpLayout>;
+  return <HelpLayout path={`/${page}`} meta={PUBLIC_PAGE_META[page]}>{page === 'guide' ? <Guide /> : <Examples />}</HelpLayout>;
 }
