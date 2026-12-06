@@ -37,3 +37,5 @@
 .ps-list strong { display: block; font-size: 17px; margin-bottom: 6px; }
 .ps-list span { font-size: 14px; color: var(--help-muted); line-height: 1.6; }
 .ps-example + p { margin-top: 10px; }
+.ps-explain { margin: 4px 0 10px; font-size: 15px; line-height: 1.75; color: var(--help-muted); }
+.ps-explain span { font-size: 12px; font-weight: 600; color: var(--lp-brand); border: 1px solid currentColor; border-radius: 4px; padding: 1px 5px; margin-right: 4px; }

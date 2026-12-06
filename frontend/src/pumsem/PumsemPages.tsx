@@ -10,7 +10,7 @@ type Table = { head: string[]; group: string; rows: string[][]; merged_from: num
 export type PumsemData = {
   slug: string; division: string; no: string; title: string; history: string | null; summary: string;
   basis: string | null; chapter: string; printed_page: number; pdf_page: number; image: string;
-  table: Table | null; notes: string[]; related: { division: string; no: string; title: string }[];
+  table: Table | null; notes: string[]; explain?: string[]; related: { division: string; no: string; title: string }[];
 };
 export const PUMSEM_PAGES = PAGES as PumsemData[];
 
@@ -38,8 +38,9 @@ export function workExample(table: Table, area = EXAMPLE_AREA) {
   const qty = table.merged_from - 1;
   return table.head.slice(table.merged_from).map((label, i) => {
     const perDay = Number(table.rows[0][table.merged_from + i]);
-    const days = area / perDay;
-    return { label, perDay, days: round2(days), crew: table.rows.map(row => ({ name: row[0], unit: row[1], amount: round2(days * Number(row[qty])) })) };
+    // 화면에 보이는 반올림 작업일수로 곱한다: 사람이 표를 보고 손으로 검산해도 같은 값이 나오게.
+    const days = round2(area / perDay);
+    return { label, perDay, days, crew: table.rows.map(row => ({ name: row[0], unit: row[1], amount: round2(days * Number(row[qty])) })) };
   });
 }
 
@@ -57,7 +58,7 @@ function WorkExample({ table }: { table: Table }) {
           {cases.map(c => <td key={c.label}>{`${c.crew[r].amount}${c.crew[r].unit}`}</td>)}</tr>)}
       </tbody>
     </table>
-    <p className="help-small">소수 셋째 자리에서 반올림했어요. 주석의 할증·경비는 넣지 않은 순수 인력 계산입니다.</p>
+    <p className="help-small">작업일수는 소수 셋째 자리에서 반올림한 뒤 인원을 곱했어요. 주석의 할증·경비는 넣지 않은 순수 인력 계산입니다.</p>
   </section>;
 }
 
@@ -106,7 +107,8 @@ function Detail({ page }: { page: PumsemData }) {
 
     {page.notes.length > 0 && <section aria-labelledby="ps-notes-title">
       <h2 id="ps-notes-title">주석 [주]</h2>
-      <ol className="ps-notes">{page.notes.map(note => <li key={note}>{note.replace(/^[①-⑳]\s*/, '')}</li>)}</ol>
+      <ol className="ps-notes">{page.notes.map((note, i) => <li key={note}>{note.replace(/^[①-⑳]\s*/, '')}
+        {page.explain?.[i] && <p className="ps-explain"><span>풀이</span> {page.explain[i]}</p>}</li>)}</ol>
     </section>}
 
     <section className="ps-cta" aria-labelledby="ps-cta-title">
