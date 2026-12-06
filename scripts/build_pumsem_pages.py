@@ -33,8 +33,12 @@ TABLES = {
 }
 
 
-def slug(division: str, no: str, title: str) -> str:
-    return "-".join([division, no, *re.sub(r"[()]", " ", title).split()])
+# 주소는 영문: /pumsem/arch-5-2-3 (한글 주소는 공유 시 %EA..로 깨지고 Vercel 폴더 일치도 불확실)
+DIVISION_CODES = {"공통": "common", "토목": "civil", "건축": "arch", "기계설비": "mech", "유지관리": "maint"}
+
+
+def slug(division: str, no: str) -> str:
+    return f"{DIVISION_CODES[division]}-{no}"
 
 
 def main() -> None:
@@ -55,7 +59,7 @@ def main() -> None:
         page = pages[str(pdf_page)]
         image = render_source(table["chunk_id"], output_dir=OUT_IMG)
         out.append({
-            "slug": slug(division, no, title), "division": division, "no": no, "title": title,
+            "slug": slug(division, no), "division": division, "no": no, "title": title,
             "history": history.group(1) if history else None, "summary": summary,
             "basis": table.get("basis"), "chapter": page["chapter"],
             "printed_page": page["printed_page"], "pdf_page": pdf_page,

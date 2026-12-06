@@ -31,6 +31,36 @@ export function pumsemMeta(page: PumsemData | null) {
   };
 }
 
+// 계산 예시: 하루 시공량(값 칸)과 하루 인원(수량 칸)으로 예시 물량의 작업일수·인원을 코드로 계산한다.
+export const EXAMPLE_AREA = 100;
+const round2 = (n: number) => Math.round(n * 100) / 100;
+export function workExample(table: Table, area = EXAMPLE_AREA) {
+  const qty = table.merged_from - 1;
+  return table.head.slice(table.merged_from).map((label, i) => {
+    const perDay = Number(table.rows[0][table.merged_from + i]);
+    const days = area / perDay;
+    return { label, perDay, days: round2(days), crew: table.rows.map(row => ({ name: row[0], unit: row[1], amount: round2(days * Number(row[qty])) })) };
+  });
+}
+
+function WorkExample({ table }: { table: Table }) {
+  const cases = workExample(table);
+  const unit = table.group.match(/\((.+)\)/)?.[1] ?? '';
+  return <section aria-labelledby="ps-example-title">
+    <h2 id="ps-example-title">{`계산 예시: ${EXAMPLE_AREA}${unit}를 시공하면`}</h2>
+    <p className="ps-example-lead">하루 시공량으로 나눠 작업일수를 구하고, 하루 인원을 곱해 필요한 인력을 구합니다.</p>
+    <table className="ps-table ps-example">
+      <thead><tr><th scope="col">구분</th>{cases.map(c => <th key={c.label} scope="col">{c.label}</th>)}</tr></thead>
+      <tbody>
+        <tr><th scope="row">작업일수</th>{cases.map(c => <td key={c.label}>{`${EXAMPLE_AREA} ÷ ${c.perDay} = ${c.days}일`}</td>)}</tr>
+        {table.rows.map((row, r) => <tr key={row[0]}><th scope="row">{row[0]}</th>
+          {cases.map(c => <td key={c.label}>{`${c.crew[r].amount}${c.crew[r].unit}`}</td>)}</tr>)}
+      </tbody>
+    </table>
+    <p className="help-small">소수 셋째 자리에서 반올림했어요. 주석의 할증·경비는 넣지 않은 순수 인력 계산입니다.</p>
+  </section>;
+}
+
 export const pumsemPath = (page: PumsemData | null) => (page ? `/pumsem/${page.slug}` : '/pumsem');
 
 function SourceTable({ table, basis }: { table: Table; basis: string | null }) {
@@ -65,11 +95,14 @@ function Detail({ page }: { page: PumsemData }) {
     <section aria-labelledby="ps-table-title">
       <h2 id="ps-table-title">기준 표 {page.basis}</h2>
       {page.table && <SourceTable table={page.table} basis={page.basis} />}
-      <figure className="ps-original">
+      <details className="ps-original">
+        <summary>원문 표 이미지 보기 ({page.printed_page}쪽)</summary>
         <img src={page.image} alt={`${page.title} 원문 표 (${page.printed_page}쪽)`} loading="lazy" />
-        <figcaption>원문 표 이미지 · 2026 건설공사 표준품셈 {page.printed_page}쪽</figcaption>
-      </figure>
+        <p>원문 표 이미지 · 2026 건설공사 표준품셈 {page.printed_page}쪽</p>
+      </details>
     </section>
+
+    {page.table && <WorkExample table={page.table} />}
 
     {page.notes.length > 0 && <section aria-labelledby="ps-notes-title">
       <h2 id="ps-notes-title">주석 [주]</h2>
