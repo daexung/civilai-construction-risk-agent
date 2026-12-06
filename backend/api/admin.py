@@ -65,6 +65,37 @@ def _run_detail(conn, run_id: UUID):
     return run
 
 
+def _own_ids() -> list[str]:
+    """운영자·시험 계정(ADMIN_USER_IDS, TEST_USER_IDS). '나 제외' 숫자에서 뺀다."""
+    raw = f"{os.getenv('ADMIN_USER_IDS', '')},{os.getenv('TEST_USER_IDS', '')}"
+    ids = set()
+    for part in raw.split(","):
+        try:
+            ids.add(str(UUID(part.strip())))
+        except ValueError:
+            pass
+    return sorted(ids)
+
+
+def _outside(conn, start: datetime, end: datetime, excluded: list[str]) -> dict:
+    """운영자·시험 계정을 뺀 하루 이용 숫자. 비회원(user_id 없음)은 누구인지 몰라 모두 센다."""
+    not_mine = "(user_id IS NULL OR NOT user_id = ANY(%s::uuid[]))"
+    runs = conn.execute(
+        "SELECT count(*) AS questions, count(*) FILTER (WHERE user_id IS NOT NULL) AS member_questions, "
+        "count(*) FILTER (WHERE user_id IS NULL) AS guest_questions, count(DISTINCT user_id) AS members, "
+        "count(DISTINCT thread_id) AS conversations, count(*) FILTER (WHERE status='failed') AS failed "
+        f"FROM public.answer_runs WHERE environment='production' AND started_at >= %s AND started_at < %s AND {not_mine}",
+        (start, end, excluded)).fetchone()
+    accounts = conn.execute(
+        "SELECT count(*) FILTER (WHERE created_at >= %s AND created_at < %s) AS new, count(*) AS total "
+        "FROM auth.users WHERE NOT is_anonymous AND NOT id = ANY(%s::uuid[])", (start, end, excluded)).fetchone()
+    ratings = conn.execute(
+        "SELECT count(*) FILTER (WHERE rating='good') AS positive, count(*) FILTER (WHERE rating='bad') AS negative "
+        f"FROM public.answer_feedback WHERE created_at >= %s AND created_at < %s AND {not_mine}",
+        (start, end, excluded)).fetchone()
+    return {**dict(runs), "new_accounts": accounts["new"], "total_accounts": accounts["total"], **dict(ratings)}
+
+
 @router.get("/summary")
 def summary(period: str = Query("7d", pattern="^(today|7d|30d)$"), authorization: str | None = Header(default=None)):
     _admin_user(authorization)
@@ -103,9 +134,13 @@ def summary(period: str = Query("7d", pattern="^(today|7d|30d)$"), authorization
                 "SELECT id,answer_id,agent_mode,started_at,finished_at,status,answer_status,capture_status "
                 "FROM public.answer_runs WHERE environment='production' AND status='failed' AND started_at >= %s AND started_at < %s "
                 "ORDER BY started_at DESC,id DESC LIMIT 10", (start, end)).fetchall()
+            excluded = _own_ids()
+            outside = {"today": _outside(conn, today, end, excluded),
+                       "yesterday": _outside(conn, today - timedelta(days=1), today, excluded),
+                       "excluded_accounts": len(excluded)}
         return {"period": period, "timezone": "Asia/Seoul", "as_of": end, "start": start,
                 "accounts": accounts, "runs": runs, "latency": latency, "feedback": ratings,
-                "general_feedback": opinions, "trend": trend, "recent_failures": failures,
+                "general_feedback": opinions, "trend": trend, "recent_failures": failures, "outside": outside,
                 "unavailable": {"visits": "PostHog 서버 조회 미연결"}}
     except HTTPException:
         raise

@@ -12,6 +12,30 @@ function DataBox({ title, value, hint }: { title: string; value: React.ReactNode
   return <section className="od-card"><div className="od-card-title">{title}</div><strong>{value}</strong>{hint && <small>{hint}</small>}</section>;
 }
 
+function Change({ now, before }: { now: number; before: number }) {
+  const d = Number(now) - Number(before);
+  return <span className={`od-change ${d > 0 ? 'up' : d < 0 ? 'down' : ''}`}>{d > 0 ? `▲ ${d}` : d < 0 ? `▼ ${-d}` : '—'}</span>;
+}
+
+export function TodayBox({ outside }: { outside: any }) {
+  const t = outside.today, y = outside.yesterday;
+  const rows: [string, string, string, number, number][] = [
+    ['질문', `${t.questions}건`, `회원 ${t.member_questions} · 비회원 ${t.guest_questions}`, t.questions, y.questions],
+    ['질문한 회원', `${t.members}명`, '', t.members, y.members],
+    ['대화', `${t.conversations}개`, '대화방 기준', t.conversations, y.conversations],
+    ['새 가입', `${t.new_accounts}명`, `전체 가입 ${t.total_accounts}명`, t.new_accounts, y.new_accounts],
+    ['실패', `${t.failed}건`, '', t.failed, y.failed],
+  ];
+  return <section className="od-panel od-today" aria-label="오늘 한눈에">
+    <div className="od-section-head"><h2>오늘 한눈에 <small>(나·시험 계정 제외)</small></h2><span className="od-muted">어제와 비교</span></div>
+    <table><tbody>
+      {rows.map(([label, value, hint, now, before]) => <tr key={label}><th>{label}</th><td><b>{value}</b>{hint && <small> ({hint})</small>}</td><td><Change now={now} before={before} /></td></tr>)}
+      <tr><th>답변 평가</th><td><b>👍 {t.positive} · 👎 {t.negative}</b></td><td /></tr>
+    </tbody></table>
+    <p className="od-muted">비회원은 누구인지 구분할 수 없어 모두 셉니다. 어제는 하루 전체 숫자입니다.</p>
+  </section>;
+}
+
 function JsonBlock({ title, value }: { title: string; value: any }) {
   if (value == null) return <p className="od-muted">{title}: 기록 없음</p>;
   return <details className="od-json"><summary>{title}</summary><pre>{show(value)}</pre></details>;
@@ -20,7 +44,7 @@ function JsonBlock({ title, value }: { title: string; value: any }) {
 export default function OwnerDashboard() {
   const [sessionState, setSessionState] = useState<'loading' | 'signed-out' | 'signed-in'>('loading');
   const [userId, setUserId] = useState<string | null>(null);
-  const [period, setPeriod] = useState('7d');
+  const [period, setPeriod] = useState('today');
   const [tab, setTab] = useState<Tab>('overview');
   const [summary, setSummary] = useState<any>(null);
   const [rows, setRows] = useState<any>(null);
@@ -123,6 +147,7 @@ export default function OwnerDashboard() {
     {error && <div className="od-alert" role="alert">{error}{permission === 'denied' && <span> 서버의 ADMIN_USER_IDS 설정이 필요합니다.</span>}</div>}
     {permission === 'denied' && <section className="od-panel"><h2>접근 권한이 없습니다</h2><p>관리자 계정 설정은 서버에서만 관리합니다. 화면의 계정 정보만으로 권한을 부여하지 않습니다.</p></section>}
     {summary && tab === 'overview' && <>
+      {summary.outside && <TodayBox outside={summary.outside} />}
       <p className="od-note">집계 기준: {localDate(summary.start)}부터 {localDate(summary.as_of)}까지, 종료 시각은 제외합니다. 운영 환경 실행만 표시합니다. 실행 로그는 수집을 시작한 이후 자료이며 전체 질문 수가 아닙니다.</p>
       <div className="od-grid">
         <DataBox title="현재 가입자" value={summary.accounts.current} hint={`기간 내 신규 ${summary.accounts.new}명 · 인증 DB의 비익명 계정`} />

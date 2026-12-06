@@ -80,3 +80,25 @@ def test_admin_access_reports_permission_without_loading_dashboard_data(client, 
     assert response.status_code == 200
     assert response.json() == {'is_admin': True}
     assert response.headers['cache-control'] == 'private, no-store'
+
+
+def test_outside_counts_exclude_owner_and_test_accounts(monkeypatch):
+    monkeypatch.setenv("ADMIN_USER_IDS", ADMIN_ID)
+    monkeypatch.setenv("TEST_USER_IDS", f"{MEMBER_ID}, not-a-uuid")
+    assert admin._own_ids() == sorted([ADMIN_ID, MEMBER_ID])
+
+    class Conn:
+        def __init__(self): self.calls = []
+        def execute(self, sql, params):
+            self.calls.append((sql, params))
+            rows = {"answer_runs": {"questions": 3, "member_questions": 1, "guest_questions": 2, "members": 1,
+                                    "conversations": 2, "failed": 0},
+                    "auth.users": {"new": 1, "total": 5}, "answer_feedback": {"positive": 1, "negative": 0}}
+            return type("R", (), {"fetchone": lambda _s: next(v for k, v in rows.items() if k in sql)})()
+
+    conn = Conn()
+    out = admin._outside(conn, "s", "e", admin._own_ids())
+    assert out == {"questions": 3, "member_questions": 1, "guest_questions": 2, "members": 1, "conversations": 2,
+                   "failed": 0, "new_accounts": 1, "total_accounts": 5, "positive": 1, "negative": 0}
+    assert all(params[-1] == admin._own_ids() for _, params in conn.calls)  # 세 조회 모두 내 계정을 뺀다
+    assert all("ANY(%s::uuid[])" in sql for sql, _ in conn.calls)
