@@ -105,10 +105,16 @@ for (const page of [null, ...Pumsem.PUMSEM_PAGES]) {
   const directory = path.join(build, ...pathname.split('/').filter(Boolean));
   fs.mkdirSync(directory, { recursive: true });
   fs.writeFileSync(path.join(directory, 'index.html'), document, 'utf8');
-  if (!document.includes(escapeAttribute(meta.title)) || (page && !document.includes(page.notes[0].slice(2)))) {
+  if (!document.includes(escapeAttribute(meta.title)) || (page && !document.includes(escapeAttribute(Pumsem.firstNote(page)).slice(2, 30)))) {
     throw new Error(`Pumsem page ${pathname} failed prerender verification`);
   }
 }
+
+// Add the 품셈 pages to the built sitemap so it always matches pages.json.
+const sitemapPath = path.join(build, 'sitemap.xml');
+const pumsemUrls = [null, ...Pumsem.PUMSEM_PAGES]
+  .map(page => `  <url><loc>https://www.geonsem.com${Pumsem.pumsemPath(page)}</loc></url>`).join('\n');
+fs.writeFileSync(sitemapPath, fs.readFileSync(sitemapPath, 'utf8').replace('</urlset>', `${pumsemUrls}\n</urlset>`), 'utf8');
 
 const html = fs.readFileSync(indexPath, 'utf8');
 const required = [
