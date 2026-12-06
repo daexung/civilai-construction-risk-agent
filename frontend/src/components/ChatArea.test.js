@@ -89,7 +89,11 @@ test('long generation permits drafting but prevents another send and preserves t
     act(() => Simulate.keyDown(input, { key: 'Enter', nativeEvent: {} }));
     expect(props.onSendMessage).not.toHaveBeenCalled();
     expect(container.querySelector('[aria-label="질문 보내기"]').disabled).toBe(true);
-    act(() => jest.advanceTimersByTime(31000));
+    const steps = () => [...container.querySelectorAll('.think-steps li')].map(li => [li.className, li.textContent]);
+    expect(steps()).toEqual([['active', 'AI가 질문을 파악하고 있어요.']]);
+    act(() => jest.advanceTimersByTime(11000));
+    expect(steps().map(s => s[0])).toEqual(['done', 'done', 'active']);
+    act(() => jest.advanceTimersByTime(20000));
     expect(container.querySelector('.chat-wait-notice').textContent).toContain('응답이 지연');
     act(() => root.render(<ChatArea {...props} activeConversationId="A" turns={turns} />));
     expect(container.querySelector('.chat-wait-notice')).toBeNull();
