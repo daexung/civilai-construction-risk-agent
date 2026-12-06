@@ -25,11 +25,9 @@ test('detail page shows edition, example and folded original image', () => {
   expect(html).toMatch(/<details class="ps-original">/);
 });
 
-test('note explanations render only when present', () => {
-  const plain = renderToString(<PumsemPage slug="arch-5-2-3" />);
-  expect(plain).not.toContain('ps-explain');
-  const page = { ...gypsum, explain: ['풀이 문장'] };
-  PUMSEM_PAGES.push({ ...page, slug: 'test-0-0' });
-  expect(renderToString(<PumsemPage slug="test-0-0" />)).toContain('풀이 문장');
-  PUMSEM_PAGES.pop();
+test('note explanations render only for notes that have one', () => {
+  const html = renderToString(<PumsemPage slug="arch-5-2-3" />);
+  expect(gypsum.explain[1]).toBe('');
+  expect(html.match(/class="ps-explain"/g)).toHaveLength(3);
+  expect(html).toContain('/chat?q=');
 });
