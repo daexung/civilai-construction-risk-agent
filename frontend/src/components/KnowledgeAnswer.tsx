@@ -74,6 +74,11 @@ function Source({ source, review }: { source: KnowledgeSource; review: boolean }
 
 const VERDICT: Record<string, string> = { yes: '예', no: '아니요', depends: '조건에 따라' };
 
+function workLine(w: NonNullable<KnowledgeResult['work_log']>): string {
+  return [`품셈 검색 ${w.searches}번`, w.reads && `원문 ${w.reads}곳 확인`, w.calcs && `계산 ${w.calcs}번`,
+    w.rewrites && `검사 후 ${w.rewrites}번 고쳐 씀`, w.passed ? '검사 통과' : '검사 미통과'].filter(Boolean).join(' · ');
+}
+
 export default function KnowledgeAnswer({ result }: { result: KnowledgeResult }) {
   const evidence = group(result.sources || []);
   const evidenceIds = new Set((result.sources || []).map(s => s.id));
@@ -85,6 +90,7 @@ export default function KnowledgeAnswer({ result }: { result: KnowledgeResult })
     </div>
     {result.headline && <p className="ka-headline">{result.headline}</p>}
     <p className={`ka-answer${result.headline ? ' detail' : ''}`}>{result.answer}</p>
+    {result.work_log && <p className="ka-worklog">{workLine(result.work_log)}</p>}
     {!!result.confirmations?.length && <div className="ka-confirm">
       <strong>확인할 것</strong>
       {result.confirmations.map((c, i) => <p key={i}>{c.text}</p>)}

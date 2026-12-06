@@ -290,6 +290,15 @@ STATE = {"answered": ("supported", "confirmed", "verified"),
          "incomplete": ("supported", "source_check_needed", "validation_failed")}
 
 
+def work_log(out: dict) -> dict:
+    """화면에 보여 줄 실제 작업 수. 첫 검색(질문 그대로)은 코드가 늘 한 번 한다."""
+    tools = [a["tool"] for st in out.get("steps") or [] for a in st.get("actions") or []]
+    answers = [st for st in out.get("steps") or [] if "answer" in st]
+    return {"searches": 1 + tools.count("search"), "reads": tools.count("read_section"),
+            "calcs": tools.count("calc"), "rewrites": sum(1 for st in answers if st.get("errors")),
+            "passed": out.get("status") != "incomplete" and not out.get("errors")}
+
+
 def to_knowledge(out: dict, engine=None) -> dict:
     """루프 결과 → 채팅 화면이 받는 KnowledgeResult 형태(v2 qa.build_result와 같은 키). 인용 줄은 근거 원문 카드에 표시한다."""
     import uuid
@@ -324,6 +333,7 @@ def to_knowledge(out: dict, engine=None) -> dict:
             "review_material": [], "alternatives": [],
             "citations": [{"chunk_id": c["chunk_id"], "line": c["line"]} for c in out["cites"]],
             "value_claims": out.get("values", []), "list": None, "applicability": "unknown",
+            "work_log": work_log(out),
             "versions": {"release_id": engine.versions["release_id"], "chunk_set_id": engine.versions["chunk_set_id"],
                          "policy": "v3-loop"}}
 

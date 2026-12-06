@@ -316,6 +316,7 @@ export interface KnowledgeResult {
   sources: KnowledgeSource[]; related: KnowledgeSource[]; review_material: KnowledgeSource[];
   confirmations: {code: string; text: string}[];
   alternatives: {division: string; number: string; title: string}[];
+  work_log?: {searches: number; reads: number; calcs: number; rewrites: number; passed: boolean};
 }
 export interface KnowledgeSource {
   id: string; division: string; section_no: string; section_title: string;

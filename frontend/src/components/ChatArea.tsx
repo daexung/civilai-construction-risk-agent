@@ -64,12 +64,11 @@ interface Props {
 
 const APPLICABILITY_SUMMARY_COUNT = 3;
 // ponytail: 서버 실제 단계가 아니라 평소 걸리는 시간(초)으로 넘긴다. 실제 단계와 맞추려면 서버에서 단계를 스트리밍해야 한다.
-const THINK_STEPS: [number, string][] = [
-  [0, 'AI가 질문을 파악하고 있어요.'],
-  [3, '품셈에서 관련 정보를 찾아보고 있어요.'],
-  [10, '찾은 근거로 결론을 모으고 있어요.'],
-  [18, '알려 드리기 위해 정리하고 있어요.'],
-];
+function thinkSteps(question: string): [number, string][] {
+  const q = question.trim().replace(/\s+/g, ' ');
+  const quoted = q ? `'${q.length > 15 ? `${q.slice(0, 15)}…` : q}' 질문을` : '질문을';
+  return [[0, `${quoted} 파악하고 있어요.`], [3, '관련 자료를 확인하고 있어요.'], [12, '답을 정리하고 있어요.']];
+}
 
 function limitItem(limit: ApplicabilityScope['limits'][number], key: number) {
   return <li key={key}>{limit.reason} <span className="applicability-scope-source">({limit.source})</span></li>;
@@ -888,8 +887,8 @@ function ChatAreaView({ turns, loading, generating = loading, inputDisabled, onS
                 <span className="think-label animate">{thinkingSeconds.toFixed(0)}초 동안 생각 중...</span>
               </div>
               <ul className="think-steps" aria-label="진행 단계">
-                {THINK_STEPS.filter(([from]) => thinkingSeconds >= from).map(([, text], i) => (
-                  <li key={text} className={thinkingSeconds >= (THINK_STEPS[i + 1]?.[0] ?? Infinity) ? 'done' : 'active'}>{text}</li>
+                {thinkSteps(activeUserTurn?.text ?? '').filter(([from]) => thinkingSeconds >= from).map(([, text], i, shown) => (
+                  <li key={text} className={i < shown.length - 1 ? 'done' : 'active'}>{text}</li>
                 ))}
               </ul>
               {thinkingSeconds >= 30 && <p className="chat-wait-notice" role="status">응답이 지연되고 있어요. 완료되면 여기에 표시됩니다. 기다리는 동안 다음 질문을 작성할 수 있어요.</p>}

@@ -54,5 +54,15 @@ def test_switch_off_keeps_old_entrance(env, monkeypatch):
     assert env.asked == []
 
 
+def test_work_log_counts_real_tool_use():
+    steps = [{"call": 1, "actions": [{"tool": "search"}, {"tool": "read_section"}]},
+             {"call": 2, "actions": [{"tool": "calc"}]},
+             {"call": 3, "answer": "answered", "errors": ["줄 없음"]},
+             {"call": 4, "answer": "answered", "errors": []}]
+    assert consult.work_log({"status": "answered", "steps": steps, "errors": []}) == {
+        "searches": 2, "reads": 1, "calcs": 1, "rewrites": 1, "passed": True}
+    assert consult.work_log({"status": "incomplete", "steps": [], "errors": ["x"]})["passed"] is False
+
+
 def test_check_skips_estimate_handoff():
     assert consult.check({"status": "estimate", "text": "자동문 설치 견적", "cites": [], "values": []}, "q", {}, {}) == []

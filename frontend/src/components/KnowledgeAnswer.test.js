@@ -16,6 +16,12 @@ test('confirmed citations show original line and source page',()=>{
  act(()=>root.render(<KnowledgeAnswer result={{...base,answer_status_label:'답변 확인',answer:'0.569인입니다.',sources:[source]}}/>));
  expect(node.textContent).toContain('답변 확인');expect(node.textContent).toContain('인쇄 680쪽');expect(node.textContent).toContain('배관공 0.569');
 });
+test('work log line shows only the real work done',()=>{
+ act(()=>root.render(<KnowledgeAnswer result={{...base,work_log:{searches:2,reads:1,calcs:0,rewrites:1,passed:true}}}/>));
+ expect(node.querySelector('.ka-worklog').textContent).toBe('품셈 검색 2번 · 원문 1곳 확인 · 검사 후 1번 고쳐 씀 · 검사 통과');
+ act(()=>root.render(<KnowledgeAnswer result={base}/>));
+ expect(node.querySelector('.ka-worklog')).toBeNull();
+});
 test('ambiguous numbers show alternatives without values',()=>{
  act(()=>root.render(<KnowledgeAnswer result={{...base,alternatives:[{division:'건축',number:'4-1-1',title:'먹매김'},{division:'토목',number:'4-1-1',title:'다른 절'}]}}/>));
  expect(node.querySelectorAll('li')).toHaveLength(2);expect(node.textContent).toContain('먹매김');
