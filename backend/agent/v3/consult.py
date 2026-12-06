@@ -28,7 +28,7 @@ MAX_LINES = 60            # 후보 하나에서 보여 줄 줄 수
 MAX_CHARS = 14000         # 검색·읽기 한 번에 보여 줄 글자 수
 ANSWER_KINDS = ("table", "rule")
 SKILLS = Path(__file__).parent / "skills"
-STATUSES = ("answered", "need_condition", "not_found", "out_of_scope")
+STATUSES = ("answered", "need_condition", "not_found", "out_of_scope", "estimate")
 VERDICTS = ("yes", "no", "depends", "none")
 
 SYSTEM = """당신은 건설 표준품셈 상담가다. 사용자 질문에 품셈 원문을 근거로 답한다.
@@ -47,13 +47,16 @@ SYSTEM = """당신은 건설 표준품셈 상담가다. 사용자 질문에 품�
    - need_condition: 조건이 여러 개라 나열하기 어렵고 꼭 물어야 할 때만. ask에 물을 것을 쓴다.
    - not_found: 검색해도 질문의 작업·기준이 원문에 없다.
    - out_of_scope: 품셈으로 답할 질문이 아니다(시세·렌탈비·낙찰률·법령 해석 등).
+   - estimate: 공사비·견적·금액(원)·단가를 원한다(예: "자동문 3개소 설치 공사비", "벽돌 쌓기 단가 얼마"). 견적 계산기로 넘긴다.
+     도구를 쓰지 말고 바로 answer로 끝낸다. text에는 견적할 작업을 한 줄로 쓰고 cites·values는 비운다.
+     품(인·대·일)만 묻거나 물량으로 품을 계산해 달라는 질문은 estimate가 아니다(직접 calc로 답한다).
 4. headline은 결론 한 줄(40자 안팎, 해요체). 예: "못 써요. 기초앵커 품셈은 D13 이하용이에요." / "㎡당 미장공 0.056인이에요."
    text는 이유·조건·주의를 쉬운 해요체 1~3문장으로. headline을 되풀이하지 않는다. 근거 절 이름을 밝힌다. 질문 표현과 원문 용어가 다르면(줄임말·통용어) 원문 용어를 함께 쓴다.
    verdict: 질문이 "써도 되나·포함인가·따로 잡나"처럼 예/아니오로 답할 질문이면 yes(된다·포함)·no(안 된다·별도)·depends(조건에 따라), 아니면 none.
    alternatives: 질문의 기준 대신 쓸 다른 기준을 알려 줬으면 그 후보 번호(C7)들. 없으면 빈 목록.
 5. 표의 행·열을 질문 조건에 정확히 맞춘다. 표의 기준(㎡당·일당·개소당)을 밝힌다. 일당 표의 '수량'은 하루 작업조 인원, '시공량'은 그 작업조의 하루 작업량이다.
 6. 적용 범위(이하·초과·제외)를 질문 조건이 벗어나면 "이 기준은 쓸 수 없다"가 답이다(answered). 가능하면 맞는 다른 기준을 search로 찾아 함께 알려 준다.
-7. 물량을 곱하거나 환산해야 하면 calc로 계산하고 그 결과(K번호)를 쓴다. 암산하지 않는다. 계산 결과는 소수 둘째 자리까지 반올림해 "약 1.34인"처럼 쓴다. 금액(원)은 다루지 않는다.
+7. 물량을 곱하거나 환산해야 하면 calc로 계산하고 그 결과(K번호)를 쓴다. 암산하지 않는다. 계산 결과는 소수 둘째 자리까지 반올림해 "약 1.34인"처럼 쓴다. 금액(원)은 직접 계산하지 않는다(estimate로 넘긴다).
 8. cites: 답의 근거 줄 식별자(C3.5 형식)들. values: text에 쓴 원문 값·계산 결과마다 {{value: 숫자 그대로, source: 그 숫자가 있는 줄 식별자, K번호, 또는 '질문'}}. 절 번호(4-3-2)는 values에 적지 않는다.
 9. 원문·질문·계산 결과에 없는 숫자를 쓰지 않는다. 식별자(C3.5, K1)는 text에 쓰지 않는다.
 반드시 JSON으로만 답한다."""
@@ -132,6 +135,8 @@ def check(answer: dict, question: str, lines: dict[str, str], calcs: dict[str, F
     errs = []
     if answer.get("status") not in STATUSES:
         return ["status가 없어요"]
+    if answer["status"] == "estimate":  # 견적 계산기로 넘긴다. 답 글을 보여 주지 않으므로 검사할 것이 없다
+        return []
     if not (answer.get("text") or "").strip():
         errs.append("text가 비었어요")
     cites = expand_cites(answer.get("cites"), lines, calcs)
@@ -238,7 +243,7 @@ def _call(prompt: str, system: str) -> dict | None:
 
 
 def ask(question: str, engine=None, call=_call) -> dict:
-    """반환: status(answered·need_condition·not_found·out_of_scope·incomplete), text, ask, cites, values, calls, steps, errors."""
+    """반환: status(answered·need_condition·not_found·out_of_scope·estimate·incomplete), text, ask, cites, values, calls, steps, errors."""
     from backend.knowledge import runtime
     engine = engine or runtime.engine()
     system = SYSTEM.format(skills=json.dumps(skill_list(), ensure_ascii=False))

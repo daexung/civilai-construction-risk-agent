@@ -887,8 +887,38 @@ def _template_turn(state: DialogueState, answer: str, trace: list, pending: list
     return working
 
 
+def _agent_entry(state: DialogueState, request: dict, generate, clock) -> DialogueState | None:
+    """AGENT_LOOP=on 입구: 새 질문은 낱말 규칙 대신 v3 에이전트가 먼저 읽는다.
+    에이전트가 견적(estimate)으로 넘기면 기존 견적 흐름을, 아니면 그 답을 그대로 쓴다.
+    진행 중인 견적(세션·범위 카드)의 말은 아직 견적 흐름이 바로 받는다(다음 단계에서 에이전트로)."""
+    message = (request.get("message") or "").strip()
+    if (os.environ.get("AGENT_LOOP") != "on" or _V2_LABEL.get() is not None or not message
+            or request.get("answers") or request.get("restart") or request.get("_multi_item_id")
+            or request.get("mode") == "quick" or request.get("conditions") is not None
+            or (state or {}).get("session") or (state or {}).get("scope_analysis")):
+        return None
+    from backend.knowledge import runtime as knowledge
+    if not knowledge.enabled():
+        return None
+    from backend.agent.v3 import consult
+    loop = consult.ask(message)
+    label = "estimate" if loop["status"] == "estimate" else "qa"
+    token = _V2_LABEL.set((message, label, {"v3_loop": loop}))
+    try:
+        result = _run_turn(state, request, generate, clock)
+    finally:
+        _V2_LABEL.reset(token)
+    turn = result.get("turn")
+    if isinstance(turn, dict):
+        turn["trace"] = [{"tool": "agent_entry", "label": label, "calls": loop["calls"]}, *(turn.get("trace") or [])]
+    return result
+
+
 def run_turn(state: DialogueState, request: dict, generate=None, clock=time.monotonic) -> DialogueState:
-    """턴 입구. ROUTER_V2=on이면 v2 라우터로 갈래를 한 번 정하고, 나머지는 기존 흐름(_run_turn)을 쓴다."""
+    """턴 입구. AGENT_LOOP=on이면 에이전트가, ROUTER_V2=on이면 v2 라우터가 갈래를 한 번 정하고, 나머지는 기존 흐름(_run_turn)을 쓴다."""
+    entered = _agent_entry(state, request, generate, clock)
+    if entered is not None:
+        return entered
     if (os.environ.get("ROUTER_V2") != "on" or _V2_LABEL.get() is not None or request.get("restart")
             or request.get("_multi_item_id") or request.get("mode") == "quick"):
         return _run_turn(state, request, generate, clock)
@@ -1127,7 +1157,9 @@ def _run_turn(state: DialogueState, request: dict, generate=None, clock=time.mon
             v2_qa = None if os.environ.get("AGENT_LOOP") == "on" else _v2_qa_requests(message)
             if os.environ.get("AGENT_LOOP") == "on":  # v3 도구 루프 시험판(기본 꺼짐). 라우터 v2 호출을 건너뛴다
                 from backend.agent.v3 import consult
-                loop = consult.ask(message)
+                cached = _V2_LABEL.get()  # 입구에서 에이전트가 이미 답했으면 다시 부르지 않는다
+                loop = (cached[2]["v3_loop"] if cached and cached[0] == message and "v3_loop" in (cached[2] or {})
+                        else consult.ask(message))
                 result = {"status": "ok", "data": {"knowledge": consult.to_knowledge(loop), "sections": [],
                                                    "v3_loop": {k: loop[k] for k in ("status", "calls", "steps", "errors")}},
                           "missing": [], "rejected": {}, "revision": None}
