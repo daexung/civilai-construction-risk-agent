@@ -60,7 +60,6 @@ export default function Landing({ onStart, onExample }: Props) {
     </header>
     <main id="landing-main">
       <section className="lp-container lp-hero" aria-labelledby="landing-title">
-        <p className="lp-eyebrow">표준품셈 AI 에이전트</p>
         <h1 id="landing-title">공사비 견적,<br />쉽고 간편하게.</h1>
         <p className="lp-hero-description">필요한 공사를 설명해 주세요. 견적부터 품셈 근거까지 한 번에 확인할 수 있습니다.</p>
         <div className="lp-actions">
