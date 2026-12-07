@@ -9,7 +9,7 @@ from decimal import Decimal, ROUND_DOWN
 from functools import lru_cache
 from pathlib import Path
 
-from backend.agent.tools.calc import machines
+from backend.agent.tools.calc import machines, technician
 from backend.agent.tools.source.citation import resolve_cites
 
 
@@ -501,16 +501,24 @@ def price_unit(spec: dict, unit_lines: list[dict], rate_version: dict | None,
         else:
             code = row["rate_code"]
             wage = rate_version["rates"].get(code) if code else None
-            if not wage or wage["daily"] is None or wage["name"] != trade:
+            tech = (technician.technician_rate(spec, trade, basis_date)
+                    if not wage or wage["daily"] is None or wage["name"] != trade else None)
+            if (not wage or wage["daily"] is None or wage["name"] != trade) and tech is None:
                 row["reason"] = (f"노임 직종 대응 없음: {line['name']}" if code is None
                                  else "해당 직종의 공표 노임단가 없음")
                 labor_missing = True
             else:
-                exact = line_quantity * Decimal(wage["daily"])
+                daily = tech["daily"] if tech else wage["daily"]
+                citation = tech["citation"] if tech else _wage_citation(rate_version, code, wage)
+                if tech:
+                    row.update(rate_code=tech["code"], rate_name=tech["name"], rate_source=tech["source"],
+                               rate_period={"effective_from": tech["effective_from"],
+                                            "effective_to": tech["effective_to"]})
+                exact = line_quantity * Decimal(daily)
                 applied = _truncate(exact, "0.1")
-                row.update(unit_price=wage["daily"], amount_exact=_exact(exact),
+                row.update(unit_price=daily, amount_exact=_exact(exact),
                            amount=_money(applied, 1),
-                           citations=row["citations"] + [_wage_citation(rate_version, code, wage), amount_rule])
+                           citations=row["citations"] + [citation, amount_rule])
                 if secondary_total:
                     secondary_labor.append(applied)
                     secondary_category_values["노무비"].append(applied)

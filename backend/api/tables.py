@@ -148,7 +148,7 @@ def unit_price_rows(priced: dict | None) -> list[dict]:
                     unit = unit.replace(f"/{basis_unit}", "")
                 unit_price = line.get("unit_price")
                 spec = line.get("spec") or line.get("machine_spec") or (
-                    f"노임 코드 {line['rate_code']}" if line.get("rate_code") else "")
+                    line.get("rate_name") or (f"노임 코드 {line['rate_code']}" if line.get("rate_code") else ""))
                 if base and rate is not None:
                     spec = f"{base} {rate}%"
             rows.append({"category": line.get("category"), "name": line.get("name"),
@@ -188,6 +188,14 @@ def rate_rows(priced: dict | None, statement: dict | None,
         if line.get("unit_price") is None:
             continue
         if line.get("kind") == "labor":
+            if line.get("rate_source"):
+                period = line.get("rate_period") or {}
+                rows.append({"kind": "노임", "name": line["name"], "spec": "",
+                             "unit": "원/인", "price": line["unit_price"],
+                             "source": line["rate_source"],
+                             "period": f"{period.get('effective_from', '')} 적용",
+                             "note": f"일 8시간 · {line.get('rate_name', '')}"})
+                continue
             rows.append({"kind": "노임", "name": line["name"], "spec": "",
                          "unit": "원/인", "price": line["unit_price"],
                          "source": labor_source, "period": _rate_period(labor_version),
