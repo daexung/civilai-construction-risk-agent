@@ -450,6 +450,19 @@ def main() -> int:
                    and _trade_name("기계기사", wage_names) == "기계기사"
                    and _trade_name("포장공 보통인부", wage_names) == "포장공 보통인부"))
 
+    # 13. 요청에 적힌 부문·절 번호가 계산 가능한 절 하나로 정해지면 검색 점수보다 우선한다.
+    from backend.agent.nodes.select import _explicit_section, decide
+    from backend.agent.rules.specs import specs_by_section
+    by_section = specs_by_section()
+    picked = decide([], by_section, query="건축 품셈 8-3-1 잡철물 제작 및 설치 기준으로 견적 내줘")
+    checks.append(("C16 적힌 절 번호: 건축 8-3-1은 바로 선택, 부문 없는 6-1-1·다른 부문 1-1-1·'말고'는 정하지 않음",
+                   picked["decision"] == "chosen" and picked["selected"]["division"] == "건축"
+                   and picked["selected"]["section_no"] == "8-3-1"
+                   and _explicit_section("6-1-1 레미콘 타설", by_section) is None
+                   and _explicit_section("공통 품셈 1-1-1 기준", by_section) is None
+                   and _explicit_section("5-2-3 말고 5-3-1로", by_section) is None
+                   and _explicit_section("공통 품셈 6-1-1 레디믹스트콘크리트 타설", by_section) == ("공통", "6-1-1")))
+
     for name, passed in checks:
         print(f"{'PASS' if passed else 'FAIL'} {name}")
     print(f"통과 {sum(passed for _, passed in checks)} / 전체 {len(checks)}")
