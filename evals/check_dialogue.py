@@ -1223,6 +1223,19 @@ def main() -> int:
                    and estimate_dialogue._item_label({"request_text": whole}, {"original_request": whole}) == "요청하신 작업"
                    and estimate_dialogue._item_label({"request_text": "벽체 도배 50㎡"}, {"original_request": whole}) == "벽체 도배 50㎡"))
 
+    # 15. 분석이 표준 이름으로 인식한 작업(페인트→도장)도 범위 확인을 통과해 계산 계획이 된다.
+    paint = "건축 품셈 11-2-2 수성페인트 롤러칠 기준으로 견적 내줘. 물량: 벽 1회 100㎡"
+    paint_analysis = estimate_scope.analyze_request(paint)
+    paint_answers = {q["field"]: "계산에 포함" for q in estimate_dialogue._scope_questions(paint_analysis, 1)}
+    try:
+        receipt = estimate_scope.confirm_analysis(
+            paint, paint_analysis, estimate_dialogue._scope_decisions(paint_analysis, paint_answers))["confirmation"]
+        paint_plan = (estimate_scope.confirmed_result(paint, paint_analysis, receipt).get("calculation") or {}).get("plan")
+    except ValueError:
+        paint_plan = None
+    checks.append(("D14b 표준 이름으로 인식한 작업(도장)도 범위 확인 통과·계획 생성",
+                   bool(paint_plan) and len(paint_plan["items"]) == 1))
+
     for name, passed in checks:
         print(f"{'PASS' if passed else 'FAIL'} {name}")
     print(f"통과 {sum(passed for _, passed in checks)} / 전체 {len(checks)}")
