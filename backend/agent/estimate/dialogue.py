@@ -1528,7 +1528,7 @@ def _run_multi_turn(working: DialogueState, request: dict, generate, clock, budg
             version = str(item.get("input_revision", 0))
             new_pending.append({"field": f"{item_id}::continue", "question_id": qid,
                                "version": version, "scope": "item", "item_id": item_id,
-                               "ask": f"{item.get('request_text', '작업')}의 검색·계산을 이어서 진행할까요?",
+                               "ask": f"{_item_label(item, session)}의 검색·계산을 이어서 진행할까요?",
                                "choices": ["계속 진행"], "ref": f"{item_id}::{qid}@{version}@{working.get('pending_revision', 0) + 1}"})
     session["active_item_id"] = session["item_order"][0] if session["item_order"] else None
     session = aggregate.aggregate(session)
@@ -1584,18 +1584,44 @@ def _scope_decisions(analysis: dict, answers: dict) -> list[dict]:
     return decisions
 
 
+def _item_label(item: dict, session: dict | None = None) -> str:
+    """카드에 보일 작업 이름. 공종을 이미 골랐으면 그 품셈 이름을 쓴다.
+    아직 못 골랐고 작업 문장이 요청 문장 전체이면 문장을 되풀이하지 않는다."""
+    spec = load_specs().get(item.get("selected_spec_id") or "") if item.get("selected_spec_id") else None
+    if spec:
+        return f"{spec['division']} {spec['section_no']} {spec['title']}"
+    text = (item.get("request_text") or "").strip()
+    if not text or text == ((session or {}).get("original_request") or "").strip():
+        return "요청하신 작업"
+    return text
+
+
+def _scope_ask(span: dict, whole: bool) -> str:
+    """범위 카드 질문. 분류한 작업은 작업 이름으로 묻고, 분류하지 못한 구절은 작업 이름처럼 부르지 않는다.
+    분류하지 못한 구절이 요청 문장 전체이면 문장을 되풀이하지 않는다."""
+    if span["classification"] == "requested":
+        return f"‘{span['text']}’ 작업을 이번 견적에 포함할까요?"
+    if whole:
+        return "보내 주신 요청을 이번 견적으로 계산할까요?"
+    return f"요청 중 ‘{span['text']}’ 부분을 이번 견적에 포함할까요?"
+
+
 def _scope_questions(analysis: dict, revision: int) -> list[dict]:
     questions = []
+    source = analysis.get("source_text") or ""
     for span in analysis["scope_spans"]:
         if not ((span.get("work_ids") and span["classification"] == "requested")
                 or span["classification"] == "unconfirmed"):
             continue
         qid = f"scope::{span['span_id']}"
         version = question_version(analysis["analysis_hash"], span["span_id"])
+        # 분류하지 못한 구절이 문장 전체면 조건·바탕면 선택지는 뜻이 없다.
+        whole = span["classification"] == "unconfirmed" and span.get("start") == 0 \
+            and span.get("end") == len(source.strip())
         questions.append({"field": qid, "question_id": qid, "version": version, "scope": "intent",
                           "item_id": None, "stage": "scope", "kind": "choice", "required": True,
-                          "ask": f"‘{span['text']}’ 작업을 이번 견적에 포함할까요?",
-                          "choices": (["계산에 포함", "작업에서 제외"] if span["classification"] == "requested"
+                          "ask": _scope_ask(span, whole),
+                          "choices": (["계산에 포함", "작업에서 제외"] if span["classification"] == "requested" or whole
                                       else ["계산에 포함", "작업에서 제외", "조건으로 반영", "바탕면으로 반영"]),
                           "ref": _ref({"question_id": qid, "version": version}, revision)})
     return questions
