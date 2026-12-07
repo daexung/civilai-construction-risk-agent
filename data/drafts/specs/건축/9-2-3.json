@@ -178,7 +178,7 @@
           "op": ">",
           "value": "7.2"
         },
-        "reason": "The source provides no general productivity above 7.2m. Its scaffold note describes only a 3% deduction per 3.6m based on the 3.6m?7.2m production rate.",
+        "reason": "원문에 7.2m를 넘는 기준 시공량이 없습니다. 비고는 3.6m 초과~7.2m 이하 시공량에서 3.6m마다 3%를 감하는 방법만 정합니다.",
         "source": "p682-t0 source note",
         "cite": {
           "chunk_id": "p682-t0",
@@ -188,9 +188,9 @@
     ],
     "not_calculated": [
       {
-        "item": "Reference material quantities (cement 14.3 kg; admixture 22.7 g)",
+        "item": "참고 재료량(시멘트 14.3kg, 혼화제 22.7g)",
         "source": "p682-t1 / printed page 626 source reference table",
-        "reason": "The source reference table has no stated work-quantity denominator; labor calculation proceeds, but material totals cannot be derived without an original basis."
+        "reason": "원문 참고표에 기준 수량(무엇당인지)이 없어 재료 합계는 구할 수 없습니다. 노무비는 계산합니다."
       }
     ],
     "supply_rules": [],

@@ -76,7 +76,7 @@
         ],
         "unit": null,
         "required": true,
-        "ask": "Is on-site spoil handling by short-haul, spreading, and grading included?",
+        "ask": "현장 안에서 소운반해 깔고 고르는 잔토처리를 포함합니까?",
         "source": "p123-t0 source note"
       }
     ],

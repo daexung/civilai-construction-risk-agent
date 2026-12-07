@@ -92,7 +92,7 @@
         ],
         "unit": null,
         "required": true,
-        "ask": "Is scaffolding used?",
+        "ask": "비계를 사용합니까?",
         "source": "PDF 582쪽 2-2-2 비고"
       },
       {
@@ -307,7 +307,7 @@
             "value": "7.2m 초과"
           }
         ],
-        "reason": "The source interval reduction applies only above 7.2m.",
+        "reason": "원문의 높이별 감산은 7.2m를 넘는 경우에만 적용합니다.",
         "source": "PDF 582쪽 2-2-2 비고"
       },
       {
@@ -324,7 +324,7 @@
             "value": false
           }
         ],
-        "reason": "3% per 3.6m reduction is conditional on scaffold use.",
+        "reason": "3.6m마다 3% 감산은 비계를 사용할 때만 적용합니다.",
         "source": "PDF 582쪽 2-2-2 비고"
       },
       {
@@ -346,7 +346,7 @@
             "value": "0"
           }
         ],
-        "reason": "The source requires the number of additional 3.6m scaffold intervals to apply the reduction.",
+        "reason": "감산을 적용하려면 7.2m를 넘는 3.6m 구간 수가 필요합니다.",
         "source": "PDF 582쪽 2-2-2 비고"
       }
     ],

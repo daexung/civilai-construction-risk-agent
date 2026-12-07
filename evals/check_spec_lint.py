@@ -141,6 +141,14 @@ def check(package: dict) -> list[str]:
             for trade, code in value.items():
                 if code and WAGE_NAMES.get(str(code)) != trade:
                     found.append(f"노임 번호 '{trade}' → {code}({WAGE_NAMES.get(str(code), '없는 번호')}) 직종 다름(미산정)")
+    # 사용자에게 보이는 문구(질문·보류 이유·별도 계상 항목)는 한글이어야 한다.
+    shown = [("질문", field.get("ask")) for field in spec.get("inputs", [])]
+    shown += [("보류 이유", entry.get("reason")) for entry in spec.get("blocked", []) if isinstance(entry, dict)]
+    shown += [("별도 계상", entry.get(key)) for entry in spec.get("not_calculated", []) if isinstance(entry, dict)
+              for key in ("item", "name", "reason")]
+    for kind, text in shown:
+        if isinstance(text, str) and re.search(r"[A-Za-z]{3}", text) and not re.search(r"[가-힣]", text):
+            found.append(f"영어 {kind} '{text[:40]}'")
     table_ids = {table.get("id") for table in spec.get("tables", [])}
     table_ids |= {(table.get("cite") or {}).get("table_id") for table in spec.get("tables", [])}
     for key, value in walk(model):
@@ -240,6 +248,10 @@ def _selftest():
     card["quantity_model"]["params"]["crew"] = {"rate_codes": {"내장공": "1014", "보통인부": "1002", "기타": ""}}
     assert check(card) == ["노임 번호 '내장공' → 1014(보링공) 직종 다름(미산정)"], check(card)
     card["quantity_model"]["params"]["crew"]["rate_codes"]["내장공"] = "1030"
+    assert check(card) == [], check(card)
+    card["inputs"][0]["ask"] = "Which road?"
+    assert check(card) == ["영어 질문 'Which road?'"], check(card)
+    card["inputs"][0]["ask"] = "도로 구분은 무엇입니까? (A-Type)"
     assert check(card) == [], check(card)
     bad = check_assumptions(card, {"road": {"kind": "site", "default": "시가지", "keywords": {"교외": ["x"]}}})
     assert len(bad) == 2 and all("선택지에 없음" in f for f in bad), bad

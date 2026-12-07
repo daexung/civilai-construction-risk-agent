@@ -17,7 +17,7 @@
         "allowed_values": "0보다 큰 수",
         "unit": "m",
         "required": true,
-        "ask": "Quantity in meters?",
+        "ask": "시공 길이는 몇 m입니까?",
         "source": "PDF printed page 609 p665-t0"
       },
       {
@@ -29,7 +29,7 @@
         ],
         "unit": null,
         "required": true,
-        "ask": "Is this roof protective concrete?",
+        "ask": "지붕 보호(누름) 콘크리트입니까?",
         "source": "p665-x3 note ①"
       },
       {
@@ -38,7 +38,7 @@
         "allowed_values": "320~400",
         "unit": "mm",
         "required": true,
-        "ask": "Cutter width in mm?",
+        "ask": "커터 폭은 몇 mm입니까?",
         "source": "p665-t0 cutter specification"
       }
     ],
@@ -100,7 +100,7 @@
           "op": "==",
           "value": false
         },
-        "reason": "Source basis is roof protective concrete only.",
+        "reason": "원문은 지붕 보호(누름) 콘크리트만 대상으로 합니다.",
         "source": "PDF printed page 609 note ①",
         "cite": {
           "chunk_id": "p665-x3"
@@ -113,7 +113,7 @@
           "op": "<",
           "value": "320"
         },
-        "reason": "Source specifies cutter width 320~400mm.",
+        "reason": "원문은 커터 폭 320~400mm 기준입니다.",
         "source": "PDF printed page 609 p665-t0",
         "cite": {
           "table_id": "p665-t0"
@@ -126,7 +126,7 @@
           "op": ">",
           "value": "400"
         },
-        "reason": "Source specifies cutter width 320~400mm.",
+        "reason": "원문은 커터 폭 320~400mm 기준입니다.",
         "source": "PDF printed page 609 p665-t0",
         "cite": {
           "table_id": "p665-t0"
@@ -149,9 +149,9 @@
       }
     ],
     "questions": [
-      "Quantity in meters?",
+      "시공 길이는 몇 m입니까?",
       "Cutter width in millimeters?",
-      "Is this roof protective concrete?"
+      "지붕 보호(누름) 콘크리트입니까?"
     ],
     "open_questions": []
   },

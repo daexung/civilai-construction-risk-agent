@@ -17,7 +17,7 @@
         "allowed_values": "0보다 큰 수",
         "unit": "m",
         "required": true,
-        "ask": "Installation length in meters?",
+        "ask": "설치 길이는 몇 m입니까?",
         "source": "PDF printed page 604 p660-t0"
       },
       {
@@ -29,7 +29,7 @@
         ],
         "unit": null,
         "required": true,
-        "ask": "Is the pressing metal installed over a sheet or protective layer?",
+        "ask": "누름철물을 시트 또는 보호층 위에 설치합니까?",
         "source": "PDF printed page 604 note"
       }
     ],
@@ -85,7 +85,7 @@
           "op": "==",
           "value": false
         },
-        "reason": "Source basis is pressing metal finish over a sheet and protective layer.",
+        "reason": "원문은 시트·보호층 위에 누름철물로 마감하는 기준입니다.",
         "source": "PDF printed page 604 note",
         "cite": {
           "chunk_id": "p660-x2"
@@ -97,7 +97,7 @@
     "cost_rules": [],
     "open_questions": [],
     "questions": [
-      "Installation length in meters?",
+      "설치 길이는 몇 m입니까?",
       "Is the source surface condition met?"
     ]
   },

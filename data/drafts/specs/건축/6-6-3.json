@@ -17,7 +17,7 @@
         "allowed_values": "0보다 큰 수",
         "unit": "m",
         "required": true,
-        "ask": "Quantity in meters?",
+        "ask": "시공 길이는 몇 m입니까?",
         "source": "PDF printed page 609 p665-t1"
       },
       {
@@ -29,7 +29,7 @@
         ],
         "unit": null,
         "required": true,
-        "ask": "Is this roof protective concrete?",
+        "ask": "지붕 보호(누름) 콘크리트입니까?",
         "source": "p665-x7 note ①"
       }
     ],
@@ -86,7 +86,7 @@
           "op": "==",
           "value": false
         },
-        "reason": "Source basis is roof protective concrete only.",
+        "reason": "원문은 지붕 보호(누름) 콘크리트만 대상으로 합니다.",
         "source": "PDF printed page 609 note ①",
         "cite": {
           "chunk_id": "p665-x7"
@@ -97,8 +97,8 @@
     "supply_rules": [],
     "cost_rules": [],
     "questions": [
-      "Quantity in meters?",
-      "Is this roof protective concrete?"
+      "시공 길이는 몇 m입니까?",
+      "지붕 보호(누름) 콘크리트입니까?"
     ],
     "open_questions": []
   },

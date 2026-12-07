@@ -231,7 +231,7 @@
           "op": ">",
           "value": "7.2"
         },
-        "reason": "source table has no production rate above 7.2m",
+        "reason": "원문 표에 높이 7.2m를 넘는 시공량이 없습니다.",
         "source": "2-1-2 치장쌓기 및 줄눈설치",
         "cite": {
           "table_id": "p636-t0"

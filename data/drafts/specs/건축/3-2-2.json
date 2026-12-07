@@ -240,7 +240,7 @@
           "op": "<",
           "value": "26"
         },
-        "reason": "Source allows 26% to 33% reduction for special tile.",
+        "reason": "원문은 특수타일에 26~33% 범위의 감산을 허용합니다.",
         "source": "PDF 586쪽 3-2-2 비고"
       },
       {
@@ -250,7 +250,7 @@
           "op": ">",
           "value": "33"
         },
-        "reason": "Source allows 26% to 33% reduction for special tile.",
+        "reason": "원문은 특수타일에 26~33% 범위의 감산을 허용합니다.",
         "source": "PDF 586쪽 3-2-2 비고"
       }
     ],
