@@ -439,6 +439,17 @@ def main() -> int:
                    same_unit("주", "주") and same_unit(" 회", "회") and same_unit("루베", "㎥")
                    and not same_unit("cm", "m") and not same_unit("주", "개") and not same_unit(None, None)))
 
+    # 12. 원문 직종 칸 표기(띄어쓰기·줄바꿈·'(인)'·'원문행 N /'·'작업/직종')를 노임 직종 이름과 맞춘다.
+    from backend.agent.tools.calc.price import _trade_name
+    wage_names = {"보통인부", "배관공", "S/W시험사", "플랜트기계설치공"}
+    checks.append(("C15 직종 표기 맞춤: 보통인부\\n(인)·배 관 공·원문행 29 / ·가조립/ → 노임 직종, 없는 직종은 그대로",
+                   _trade_name("보통인부\n(인)", wage_names) == "보통인부" and _trade_name("배 관 공", wage_names) == "배관공"
+                   and _trade_name("원문행 29 / 플랜트기계설치공", wage_names) == "플랜트기계설치공"
+                   and _trade_name("가조립/플랜트기계설치공", wage_names) == "플랜트기계설치공"
+                   and _trade_name("S/W 시험사", wage_names) == "S/W시험사"
+                   and _trade_name("기계기사", wage_names) == "기계기사"
+                   and _trade_name("포장공 보통인부", wage_names) == "포장공 보통인부"))
+
     for name, passed in checks:
         print(f"{'PASS' if passed else 'FAIL'} {name}")
     print(f"통과 {sum(passed for _, passed in checks)} / 전체 {len(checks)}")
