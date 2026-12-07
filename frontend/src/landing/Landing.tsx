@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import LandingPreview from './LandingPreview';
+import RotatingQuestion from './RotatingQuestion';
+import { demoPhase, TIMELINE, typedLength, useDemoTimeline } from './useDemoTimeline';
 import BetaNotice from './BetaNotice';
 import { CONTACT_EMAIL } from '../contact';
 import demo from './demo.json';
@@ -38,6 +40,11 @@ const features = [
 interface Props { onStart: () => void; onExample: (question: string) => void; }
 
 export default function Landing({ onStart, onExample }: Props) {
+  const demoRef = useRef<HTMLDivElement>(null);
+  const { time, replay, canReplay } = useDemoTimeline(demoRef);
+  const phase = demoPhase(time);
+  const typed = typedLength(time, demo.question.length);
+  const statusLabel = demo.response.status === 'PARTIAL' ? '부분 금액 계산' : '금액 계산 완료';
   const start = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -60,29 +67,39 @@ export default function Landing({ onStart, onExample }: Props) {
     </header>
     <main id="landing-main">
       <section className="lp-container lp-hero" aria-labelledby="landing-title">
-        <p className="lp-eyebrow">표준품셈 AI 에이전트</p>
         <h1 id="landing-title">공사비 견적,<br />쉽고 간편하게.</h1>
         <p className="lp-hero-description">필요한 공사를 설명해 주세요. 견적부터 품셈 근거까지 한 번에 확인할 수 있습니다.</p>
+        <RotatingQuestion onExample={onExample} />
         <div className="lp-actions">
           <a className="lp-button" href="#demo">견적 예시 보기</a>
           <a className="lp-text-link" href="#features">어떤 기능이 있나요? <span aria-hidden="true">→</span></a>
         </div>
-        <div id="demo" className="lp-demo lp-report">
+        <div id="demo" ref={demoRef} className={`lp-demo lp-report lp-demo-${phase}`}>
           <div className="lp-report-toolbar">
             <span>건셈 · 견적 예시</span>
-            <span>{demo.response.status === 'PARTIAL' ? '부분 금액 계산' : '금액 계산 완료'}</span>
+            <span className="lp-demo-status" aria-live="polite">
+              {phase === 'typing' ? '질문 입력 중'
+                : phase === 'searching' ? <><span className="lp-demo-pulse" aria-hidden="true" />품셈 찾는 중…</>
+                  : statusLabel}
+              {canReplay && <button type="button" className="lp-demo-replay" onClick={replay}>
+                <span aria-hidden="true">↻</span> 다시 보기</button>}
+            </span>
           </div>
           <div className="lp-live-preview-grid">
             <div className="lp-question">
               <p className="lp-label">질문</p>
-              <p className="lp-question-text">{demo.question}</p>
+              {time === null ? <p className="lp-question-text">{demo.question}</p>
+                : <p className="lp-question-text" aria-label={demo.question}>
+                  <span aria-hidden="true">{demo.question.slice(0, typed)}</span>
+                  {phase === 'typing' && <span className="lp-caret" aria-hidden="true" />}
+                </p>}
               <p className="lp-label lp-tools-label">확인할 결과</p>
               <ul className="lp-tools">
-                <li className="lp-estimate"><span aria-hidden="true" />공사비 견적 계산</li>
-                <li className="lp-consult"><span aria-hidden="true" />일위대가·품셈 원문 확인</li>
+                <li className={`lp-estimate${time !== null && time < TIMELINE.typeEnd + 200 ? ' lp-pending' : ''}`}><span aria-hidden="true" />공사비 견적 계산</li>
+                <li className={`lp-consult${time !== null && time < TIMELINE.typeEnd + 500 ? ' lp-pending' : ''}`}><span aria-hidden="true" />일위대가·품셈 원문 확인</li>
               </ul>
             </div>
-            <LandingPreview />
+            <LandingPreview time={time} />
           </div>
           <p className="lp-report-note">저장된 실제 응답이며 미산정 항목이 포함되어 있습니다. <button type="button" className="lp-example-button" onClick={() => onExample(demo.question)}>이 질문으로 견적 시작하기 <span aria-hidden="true">→</span></button></p>
         </div>
