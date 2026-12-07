@@ -20,7 +20,8 @@
         ],
         "unit": null,
         "required": true,
-        "ask": "What construction method is used: top-down or other?",
+        "ask": "탑다운 공법입니까, 그 외 공법입니까?",
+        "labels": {"top_down": "탑다운 공법", "other": "그 외 공법"},
         "source": "PDF p628, 1-2-2 [주] ①"
       },
       {
@@ -32,7 +33,7 @@
         ],
         "unit": null,
         "required": true,
-        "ask": "Is shop fabrication and assembly of the steel complete?",
+        "ask": "철골 가공·조립(공장 생산)이 끝난 상태입니까?",
         "source": "PDF p628, 1-2-2 [주] ②"
       },
       {
@@ -44,7 +45,7 @@
         ],
         "unit": null,
         "required": true,
-        "ask": "Has the steel material been delivered underground for installation?",
+        "ask": "철골 재료가 지하 설치 위치까지 반입된 상태입니까?",
         "source": "PDF p628, 1-2-2 [주] ②"
       },
       {
@@ -129,13 +130,13 @@
     },
     "blocked": [
       {
-        "condition": "The source table applies to top-down construction.",
+        "condition": "원문 표는 탑다운 공법으로 설치하는 기준입니다.",
         "blocked_if": {
           "input": "construction_method",
           "op": "!=",
           "value": "top_down"
         },
-        "reason": "The source table applies to top-down construction.",
+        "reason": "원문 표는 탑다운 공법으로 설치하는 기준입니다.",
         "source": "PDF p628, 1-2-2 [주] ①",
         "cite": {
           "chunk_id": "p628-x19",
@@ -143,13 +144,13 @@
         }
       },
       {
-        "condition": "The source table assumes steel fabrication and assembly are complete before site installation.",
+        "condition": "원문 표는 철골 가공·조립(공장 생산)이 끝난 철골을 현장에서 설치하는 기준입니다.",
         "blocked_if": {
           "input": "steel_fabrication_complete",
           "op": "==",
           "value": false
         },
-        "reason": "The source table assumes steel fabrication and assembly are complete before site installation.",
+        "reason": "원문 표는 철골 가공·조립(공장 생산)이 끝난 철골을 현장에서 설치하는 기준입니다.",
         "source": "PDF p628, 1-2-2 [주] ②",
         "cite": {
           "chunk_id": "p628-x19",
@@ -157,13 +158,13 @@
         }
       },
       {
-        "condition": "The source table assumes steel materials are already delivered underground; above-ground-to-underground transport is excluded.",
+        "condition": "원문 표는 지하에 철골 재료 반입이 끝난 것을 조립·설치하는 기준이며, 지상에서 지하로 자재를 반입하는 작업은 제외되어 있습니다.",
         "blocked_if": {
           "input": "underground_material_delivery_complete",
           "op": "==",
           "value": false
         },
-        "reason": "The source table assumes steel materials are already delivered underground; above-ground-to-underground transport is excluded.",
+        "reason": "원문 표는 지하에 철골 재료 반입이 끝난 것을 조립·설치하는 기준이며, 지상에서 지하로 자재를 반입하는 작업은 제외되어 있습니다.",
         "source": "PDF p628, 1-2-2 [주] ②",
         "cite": {
           "chunk_id": "p628-x19",

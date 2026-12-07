@@ -266,7 +266,7 @@
           "op": "==",
           "value": "7.2m초과"
         },
-        "reason": "No base daily-output row exists above 7.2m; scaffold reduction cannot be anchored to a source rate.",
+        "reason": "원문 표에 7.2m를 넘는 기준 시공량이 없어, 비계 감산을 적용할 기준값이 없습니다.",
         "source": "PDF p639 table note and schedule",
         "cite": {
           "table_id": "p639-t1"

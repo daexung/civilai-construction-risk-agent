@@ -100,7 +100,7 @@
           "op": ">",
           "value": "24"
         },
-        "reason": "Source scope is two mortar applications totaling no more than 24mm.",
+        "reason": "원문은 두께 24mm 이하(2회 바름)로 모르타르를 바르는 기준입니다.",
         "source": "PDF p.585 note ①",
         "cite": {
           "chunk_id": "p641-x2",

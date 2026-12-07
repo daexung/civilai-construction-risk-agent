@@ -17,7 +17,7 @@
         "allowed_values": "0보다 큰 수",
         "unit": "개소",
         "required": true,
-        "ask": "Loop drain locations?",
+        "ask": "루프드레인 설치 개소는 몇 개소입니까?",
         "source": "PDF printed page 615 p671-t0"
       },
       {
@@ -26,7 +26,7 @@
         "allowed_values": "100~150",
         "unit": "mm",
         "required": true,
-        "ask": "Loop drain diameter in mm?",
+        "ask": "루프드레인 규격(지름)은 몇 mm입니까?",
         "source": "PDF printed page 615 note ①"
       }
     ],
@@ -83,7 +83,7 @@
           "op": "<",
           "value": "100"
         },
-        "reason": "Source basis covers 100-150mm loop drains.",
+        "reason": "원문은 루프드레인 규격 ø100~150mm의 설치 기준입니다.",
         "source": "PDF printed page 615 note ①",
         "cite": {
           "chunk_id": "p671-x4",
@@ -97,7 +97,7 @@
           "op": ">",
           "value": "150"
         },
-        "reason": "Source basis covers 100-150mm loop drains.",
+        "reason": "원문은 루프드레인 규격 ø100~150mm의 설치 기준입니다.",
         "source": "PDF printed page 615 note ①",
         "cite": {
           "chunk_id": "p671-x4",
@@ -107,7 +107,7 @@
     ],
     "not_calculated": [
       {
-        "item": "Lift equipment machine cost when required",
+        "item": "필요할 때 쓰는 양중장비의 기계경비",
         "source": "PDF printed page 615 [주]",
         "cite": {
           "chunk_id": "p671-x4",
@@ -127,8 +127,8 @@
     "cost_rules": [],
     "open_questions": [],
     "questions": [
-      "Loop drain locations?",
-      "Loop drain diameter in mm?",
+      "루프드레인 설치 개소는 몇 개소입니까?",
+      "루프드레인 규격(지름)은 몇 mm입니까?",
       "What is the main material cost for applying the source consumables percentage?"
     ]
   },

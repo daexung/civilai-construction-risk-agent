@@ -80,7 +80,7 @@
           "op": ">",
           "value": "50"
         },
-        "reason": "Source schedule applies to interior pipe at or below 50mm.",
+        "reason": "원문은 옥내배관(ø50mm 이하) 기준입니다.",
         "source": "PDF p.926 [Note] ①",
         "cite": {
           "chunk_id": "p982-x7",

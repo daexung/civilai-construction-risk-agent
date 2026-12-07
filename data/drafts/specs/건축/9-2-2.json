@@ -147,7 +147,7 @@
           "op": "==",
           "value": "7.2m초과"
         },
-        "reason": "The source table has no base output above 7.2m; its scaffold note only supplies a deduction based on the 3.6m?7.2m output and does not define a general high-height base rate.",
+        "reason": "원문 표에 7.2m를 넘는 기준 시공량이 없습니다. 비고는 3.6m 초과~7.2m 이하 시공량에서 감하는 방법만 정하고, 높은 곳의 기준 시공량은 정하지 않습니다.",
         "source": "p681-t2 source note",
         "cite": {
           "chunk_id": "p681-t2",

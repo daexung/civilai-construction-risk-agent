@@ -152,9 +152,9 @@
     "blocked": [],
     "not_calculated": [
       {
-        "item": "Optional self-propelled lift cost",
+        "item": "필요할 때 쓰는 고소작업차(리프트) 비용",
         "source": "p98-t2 source note",
-        "reason": "The source states that a lift, if required by site conditions, is accounted for separately; this item does not state its rate."
+        "reason": "원문은 현장 여건상 리프트가 필요하면 별도 계상한다고만 하고, 단가를 정하지 않습니다."
       }
     ],
     "supply_rules": [],

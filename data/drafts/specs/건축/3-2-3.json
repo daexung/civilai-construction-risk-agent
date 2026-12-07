@@ -151,7 +151,7 @@
           "op": "==",
           "value": "특정 모양으로 형상화된 타일"
         },
-        "reason": "Source note ③ requires separate accounting for relief or mural tiles.",
+        "reason": "원문 [주] ③: 부조타일·벽화타일처럼 특정 모양의 타일을 붙이는 경우 별도 계상합니다.",
         "source": "PDF 587쪽 [주] ③",
         "cite": {
           "chunk_id": "p643-x4",
@@ -165,7 +165,7 @@
           "op": "<",
           "value": "26"
         },
-        "reason": "Special tile reduction must be within source 26~33% interval.",
+        "reason": "특수타일 감산은 원문 범위(26~33%) 안이어야 합니다.",
         "source": "PDF 587쪽 3-2-3 비고"
       },
       {
@@ -175,7 +175,7 @@
           "op": ">",
           "value": "33"
         },
-        "reason": "Special tile reduction must be within source 26~33% interval.",
+        "reason": "특수타일 감산은 원문 범위(26~33%) 안이어야 합니다.",
         "source": "PDF 587쪽 3-2-3 비고"
       }
     ],

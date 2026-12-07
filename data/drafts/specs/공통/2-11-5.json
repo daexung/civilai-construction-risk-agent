@@ -79,9 +79,9 @@
     "blocked": [],
     "not_calculated": [
       {
-        "item": "Water supply facility or utility charges when site water is unavailable",
+        "item": "현장 용수를 쓸 수 없을 때의 급수시설·용수 요금",
         "source": "p118-x8 [주] ④",
-        "reason": "The source directs separate cost accounting and provides no rate in this item."
+        "reason": "원문은 별도 계상하라고만 하고, 이 항목에 단가를 정하지 않습니다."
       }
     ],
     "supply_rules": [],

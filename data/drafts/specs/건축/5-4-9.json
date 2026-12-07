@@ -42,7 +42,7 @@
         ],
         "unit": "mm",
         "required": true,
-        "ask": "Select the source thickness band.",
+        "ask": "단열재 두께는 어느 구간입니까?",
         "source": "PDF 602쪽 5-4-9 표 단열두께(mm)"
       },
       {
@@ -52,7 +52,7 @@
         "minimum": 1,
         "unit": "층",
         "required": true,
-        "ask": "How many stories?",
+        "ask": "건물은 몇 층입니까?",
         "source": "PDF 602쪽 [주] ①"
       },
       {
@@ -64,7 +64,7 @@
         ],
         "unit": null,
         "required": true,
-        "ask": "Is this mechanically fastened fire-spread-prevention insulation?",
+        "ask": "기계적으로 고정하는 화재확산방지구조 단열입니까?",
         "source": "PDF 602쪽 [주] ①"
       }
     ],

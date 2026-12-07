@@ -31,7 +31,7 @@
         "allowed_values": "greater than 0",
         "unit": "m",
         "required": true,
-        "ask": "H pile spacing in m?",
+        "ask": "지주(H파일) 간격은 몇 m입니까?",
         "source": "PDF p97, 2-4-1 note 1: the listed basis is 2.0 m spacing."
       },
       {
@@ -125,7 +125,7 @@
           "op": "!=",
           "value": "2"
         },
-        "reason": "This published workgroup applies to H-pile spacing 2.0 m; another spacing has no source-supported adjustment in this item.",
+        "reason": "원문은 지주 간격 2.0m 기준이며, 다른 간격의 조정 기준은 없습니다.",
         "source": "PDF p97, 2-4-1 note 1",
         "cite": {
           "chunk_id": "p97-x16",

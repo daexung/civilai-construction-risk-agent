@@ -45,7 +45,8 @@ def load_specs() -> dict[str, dict]:
         spec["origin"] = "draft"
         for field in spec["inputs"]:
             if field["type"] == "enum":
-                field["labels"] = {value: clean_label(value) for value in field["allowed_values"]}
+                given = field.get("labels") or {}  # 명세가 보여 줄 이름을 정해 두었으면 그 이름을 쓴다
+                field["labels"] = {value: given.get(value) or clean_label(value) for value in field["allowed_values"]}
         specs[spec["id"]] = spec
         reviewed.add(section)
     # Reviewed generated modules may declare reusable runtime policy fields.
