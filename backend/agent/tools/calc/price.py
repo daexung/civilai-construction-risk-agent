@@ -9,6 +9,7 @@ from decimal import Decimal, ROUND_DOWN
 from functools import lru_cache
 from pathlib import Path
 
+from backend.agent.tools.calc import machines
 from backend.agent.tools.source.citation import resolve_cites
 
 
@@ -281,6 +282,111 @@ def _machine_rows(spec: dict, line: dict, version: dict | None,
     return [depreciation, operator, fuel]
 
 
+def _operator_rule_citation(trade: str) -> dict:
+    rule = machines.operator_rule()
+    return {"code": "2026 건설공사 표준품셈", "division": "공통부문", "section_no": rule["section_no"],
+            "section_title": "운반 및 수송", "section": f"{rule['section_no']} 운반 및 수송",
+            "subsection": "5. 운전사의 구분", "item": trade, "row": None, "column": None, "value": trade,
+            "pdf_page": rule["pdf_page"], "printed_page": rule["pdf_page"] - 56, "quote": rule["quote"],
+            "internal_id": f"PDF{rule['pdf_page']}-{rule['section_no']}-운전사구분",
+            "label": f"2026 건설공사 표준품셈 공통부문 {rule['section_no']} 5. 운전사의 구분 "
+                     f"(인쇄 {rule['pdf_page'] - 56}쪽)\n{trade}"}
+
+
+def _catalog_machine_rows(line: dict, quantity: Decimal, rate_version: dict | None, names_to_codes: dict,
+                          equipment_version: dict | None, inputs: dict, *,
+                          operator_in_crew: bool) -> tuple[list[dict], str | None]:
+    """명세에 기계 설정이 없는 장비 줄(시간 단위)을 경비산출표의 기계로 값 매긴다.
+
+    기계손료 = 시간 × 시간당 손료, 운전원 = 시간 × 조종원(인/일) × 운전사 노임 ÷ 8시간,
+    연료·잡재료 = 시간 × 주연료(ℓ/hr) × 연료 단가 × (1 + 잡재료율). 같은 표의 직종에 운전사가 있으면
+    운전원은 이미 노무비에 있으므로 다시 넣지 않는다."""
+    amount_rule = _rule_citation("일위대가표의 금액란", "0.1")
+    parts = machines.components(line["name"])
+    if not any(part["candidates"] for part in parts):
+        return [], f"경비산출표에서 찾지 못한 장비: {line['name']}"
+    if equipment_version is None:
+        return [], "기준일에 적용 가능한 건설기계 경비산출표 없음"
+    rows, missing = [], []
+    for part in parts:
+        if not part["candidates"]:
+            missing.append(f"경비산출표에서 찾지 못한 장비: {part['label']}")
+            continue
+        code = machines.chosen(line["name"], part, inputs)
+        if code is None:
+            missing.append(f"장비 규격 미선택: {part['label']}")
+            continue
+        machine = equipment_version["machines"][code]
+        label = machines.machine_label(code)
+        base = {"kind": "equipment_component", "machine_code": code, "machine_spec": machine["spec"],
+                "unit": line["unit"], "quantity": _exact(quantity), "rate_code": None,
+                "amount_exact": None, "amount": None, "reason": None}
+        hourly = Decimal(machine["hourly_depreciation"])
+        exact = quantity * hourly
+        rows.append({**base, "category": "경비", "name": f"{label} 기계손료", "unit_price": _exact(hourly),
+                     "amount_exact": _exact(exact), "amount": _money(_truncate(exact, "0.1"), 1),
+                     "citations": list(line.get("citations", [])) + [
+                         _machine_citation(code, machine, "시간당 손료", str(machine["hourly_depreciation"])),
+                         _standard_citation("8-1-5", "기계경비 용어와 정의", 223,
+                             "손료계수의 합계를 곱한 값을 말한다. (원미만의 값은 절사한다.)"),
+                         amount_rule]})
+        if machine.get("operator_per_day") and not operator_in_crew:
+            trade = machines.operator_trade(code)
+            wage_code = names_to_codes.get(trade) if trade else None
+            wage = rate_version["rates"].get(wage_code) if rate_version and wage_code else None
+            operator = {**base, "category": "노무비", "name": f"{label} 운전원", "rate_code": wage_code,
+                        "unit_price": None, "citations": list(line.get("citations", [])) + [
+                            _machine_citation(code, machine, "조종원", str(machine["operator_per_day"])),
+                            _standard_citation("8-1-6", "기계경비 적산요령", 223,
+                                "3. 운전경비 : 기계를 사용하는데 필요한 다음 각호 경비의 합계액으로 한다."),
+                            _operator_hours_citation()]}
+            if trade is None:
+                operator["reason"] = "품셈 8-1-3 운전사 구분에 없는 기종이라 운전원 노임 미산정"
+            elif not wage or wage.get("daily") is None or wage["name"] != trade:
+                operator["reason"] = f"적용 가능한 {trade} 공표 노임단가 없음"
+            else:
+                hourly_wage = Decimal(machine["operator_per_day"]) * Decimal(wage["daily"]) / Decimal(8)
+                exact = quantity * hourly_wage
+                operator.update(unit_price=_exact(hourly_wage), amount_exact=_exact(exact),
+                                amount=_money(_truncate(exact, "0.1"), 1),
+                                citations=operator["citations"] + [
+                                    _operator_rule_citation(trade),
+                                    _wage_citation(rate_version, wage_code, wage), amount_rule])
+            rows.append(operator)
+        if machine.get("fuel_l_per_hr"):
+            fuel_type = machine.get("fuel_type") or "경유"
+            price_name = machines.FUEL_FIELDS[fuel_type]
+            liters = quantity * Decimal(machine["fuel_l_per_hr"])
+            fuel = {**base, "category": "재료비", "name": f"{label} 연료·잡재료비", "unit_price": None,
+                    "fuel_type": fuel_type, "fuel_l_per_hr": machine["fuel_l_per_hr"],
+                    "fuel_l_per_unit": _exact(liters), "misc_pct_of_fuel": machine["misc_pct_of_fuel"],
+                    "reason": f"{fuel_type} 단가 미입력 — 품셈 8-1-7: 해당 지역 가격",
+                    "citations": list(line.get("citations", [])) + [
+                        _machine_citation(code, machine, "주연료", f"{fuel_type} {machine['fuel_l_per_hr']}ℓ/hr"),
+                        _standard_citation("8-1-7", "손료보정 등", 224, "5. 유류가격은 해당지역의 가격으로 한다.")]}
+            price = inputs.get(price_name)
+            if price not in (None, "", machines.UNKNOWN):
+                fuel_price = Decimal(str(price))
+                if fuel_price <= 0:
+                    raise ValueError(f"{price_name}는 양의 숫자여야 합니다")
+                hourly_fuel = Decimal(machine["fuel_l_per_hr"]) * fuel_price * (
+                    Decimal(1) + Decimal(machine["misc_pct_of_fuel"] or 0) / Decimal(100))
+                exact = quantity * hourly_fuel
+                fuel.update(unit_price=_exact(hourly_fuel), amount_exact=_exact(exact),
+                            amount=_money(_truncate(exact, "0.1"), 1), reason=None,
+                            citations=fuel["citations"] + [{
+                                "code": "사용자 입력", "division": None, "section_no": None,
+                                "section_title": "유류 단가", "section": "사용자 입력", "subsection": None,
+                                "item": "사용자 입력 단가", "row": None, "column": None,
+                                "value": f"{_money(fuel_price, 0)}원/ℓ", "pdf_page": None, "printed_page": None,
+                                "quote": f"사용자 입력 {fuel_type} 단가 {price}원/ℓ",
+                                "internal_id": f"USER:{price_name}",
+                                "label": f"사용자 입력 {fuel_type} 단가 {_money(fuel_price, 0)}원/ℓ"},
+                                amount_rule])
+            rows.append(fuel)
+    return rows, "; ".join(missing) or None
+
+
 _SOURCE_ROW_LABEL = re.compile(r"^원문행\s*\d+\s*/\s*")
 _PERSON_UNIT = re.compile(r"\(인\)$")
 
@@ -361,8 +467,22 @@ def price_unit(spec: dict, unit_lines: list[dict], rate_version: dict | None,
                 equipment_lines.extend(machine_rows)
                 if not equipment_lines:
                     row["reason"] = "장비 규격 미입력으로 기계경비 미산정"
+            elif machines.priced_line(line, spec):
+                rows_for_line, reason = _catalog_machine_rows(
+                    line, line_quantity, rate_version, names_to_codes, equipment_version, inputs,
+                    operator_in_crew=any(other["kind"] == "labor" and "운전" in other["name"]
+                                         for other in unit_lines))
+                if secondary_total:
+                    for equipment_row in rows_for_line:
+                        equipment_row["quantity_basis"] = "separate_total_input"
+                        equipment_row["quantity_input"] = line["quantity_input"]
+                equipment_lines.extend(rows_for_line)
+                row["reason"] = reason
             else:
-                row["reason"] = f"기계경비 단가 자료 없음: {line['name']}"
+                unit = str(line.get("unit", "")).split("/", 1)[0]
+                row["reason"] = (f"장비 수량 단위({unit})를 운전시간으로 바꿀 근거가 없어 기계경비 미산정"
+                                 if unit not in machines.HOUR_UNITS
+                                 else f"기계경비 단가 자료 없음: {line['name']}")
         elif rate_version is None:
             row["reason"] = "적용 가능한 노임단가 없음"
             labor_missing = True

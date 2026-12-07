@@ -37,6 +37,7 @@ from backend.agent.tools.calc.adjustments import adjustment_questions
 from backend.agent.rules.quantity_units import resolve_quantity_field
 from backend.agent.tools.calc.daily_crew import check_blocked
 from backend.agent.tools.calc.lookup import source_domain_options
+from backend.agent.tools.calc.machines import with_machine_fields
 from backend.agent.tools.calc.price import price_unit, select_rate_version
 
 
@@ -67,7 +68,12 @@ def _result(status: str, item: EstimateItem, data: dict | None = None, missing: 
 def _spec(item: EstimateItem) -> dict | None:
     if not (item.get("selection") or {}).get("confirmed"):
         return None
-    return load_specs().get(item["selected_spec_id"])
+    spec = load_specs().get(item["selected_spec_id"])
+    if spec is None:
+        return None
+    # 품 결과의 장비 줄에 맞춰 장비 규격·연료 단가 질문(가격 단계)을 더한다.
+    return with_machine_fields(spec, (item.get("computed_result") or {}).get("unit_lines"),
+                               {name: entry["value"] for name, entry in item["explicit"].items()})
 
 
 def _spec_for(candidate: dict) -> dict | None:

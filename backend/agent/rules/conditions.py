@@ -39,6 +39,8 @@ def price_fields(spec: dict) -> frozenset[str]:
     labor_text = json.dumps({key: value for key, value in spec.items() if key not in _PRICE_KEYS},
                             ensure_ascii=False)
     supply = {rule.get("input") for rule in spec.get("supply_rules", [])} & fields.keys()
+    # 가격 단계에서 만든 질문(장비 규격·연료 단가 — tools/calc/machines.py)은 품 조건이 아니다.
+    supply |= {name for name, field in fields.items() if field.get("stage") == "price"}
     candidates = set(supply)
     while extra := {name for name in fields if when[name] in candidates} - candidates:
         candidates |= extra

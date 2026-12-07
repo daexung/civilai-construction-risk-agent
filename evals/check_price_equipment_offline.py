@@ -110,8 +110,8 @@ def main() -> int:
     checks.append(("Q4 additional_work 장비·직종 근거", r["equipment_days"]["공기압축기"] == "1"
                    and "소형브레이커" in r["provenance"]["equipment_days"] and "착암공" in r["provenance"]["person_days"]))
     eq_priced = price_unit(net, r["unit_lines"], rates, {"volume": "800"})
-    checks.append(("Q5 단가표 없는 장비는 미산정 사유",
-                   any("기계경비 단가 자료 없음" in u["reason"] for u in eq_priced["unpriced"])))
+    checks.append(("Q5 규격을 고르지 않은 장비는 미산정 사유(경비산출표 기종은 규격 선택 대기)",
+                   any(u["reason"] == "장비 규격 미선택: 공기압축기" for u in eq_priced["unpriced"])))
     checks.append(("Q6 장비 줄 단위는 hr/물량단위",
                    all(l["unit"].startswith("hr/") for l in r["unit_lines"] if l["kind"] == "equipment")))
 
