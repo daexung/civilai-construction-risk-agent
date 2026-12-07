@@ -307,7 +307,13 @@
             "특별인부\n(인)",
             "보통인부\n(인)",
             "크레인\n(시간)"
-          ]
+          ],
+          "resource_kinds": {
+            "크레인\n(시간)": "equipment"
+          },
+          "resource_units": {
+            "크레인\n(시간)": "hr"
+          }
         },
         "quantity_input": "pipe_length",
         "surcharges": [

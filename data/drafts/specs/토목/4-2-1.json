@@ -107,12 +107,26 @@
           "trades": [
             "궤도공",
             "보통인부",
-            "측량중급기술자",
-            "지게차",
-            "굴착기+부착용집게"
+            "측량중급기술자"
           ]
         },
-        "quantity_input": "quantity"
+        "quantity_input": "quantity",
+        "equipment": [
+          {
+            "name": "지게차",
+            "table": "p401-t0",
+            "row": "지게차",
+            "column_input": "track_type",
+            "unit": "대"
+          },
+          {
+            "name": "굴착기+부착용집게",
+            "table": "p401-t0",
+            "row": "굴착기+부착용집게",
+            "column_input": "track_type",
+            "unit": "대"
+          }
+        ]
       },
       "steps": [
         "p401-t0에서 단선/복선에 따른 기준 일일시공량을 찾는다.",

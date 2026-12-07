@@ -463,6 +463,16 @@ def main() -> int:
                    and _explicit_section("5-2-3 말고 5-3-1로", by_section) is None
                    and _explicit_section("공통 품셈 6-1-1 레디믹스트콘크리트 타설", by_section) == ("공통", "6-1-1")))
 
+    # 14. 작업조·단위당 품 표의 장비 행(크레인 hr 등)은 노무비가 아니라 장비로 계산한다.
+    from backend.agent.rules.specs import load_specs as _load_specs
+    from backend.agent.tools.calc.per_unit import per_unit as _per_unit
+    pc_pipe = _per_unit(_load_specs()["2026-정오표1차/토목/6-7-1/PC관부설및접합"],
+                        {"pipe_diameter": "500", "quantity": "10", "crane_spec": "10ton급"})
+    kinds = {line["name"]: (line["kind"], line["unit"]) for line in pc_pipe.get("unit_lines", [])}
+    checks.append(("C17 표의 크레인(hr)은 장비 줄(노무비 아님): 토목 6-7-1",
+                   pc_pipe.get("status") == "computed" and kinds.get("크레인") == ("equipment", "hr/본")
+                   and kinds.get("보통인부", ("",))[0] == "labor"))
+
     for name, passed in checks:
         print(f"{'PASS' if passed else 'FAIL'} {name}")
     print(f"통과 {sum(passed for _, passed in checks)} / 전체 {len(checks)}")

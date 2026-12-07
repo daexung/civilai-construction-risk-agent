@@ -95,7 +95,19 @@
             "굴착기(0.6㎥)",
             "물탱크(살수차)",
             "동력분무기"
-          ]
+          ],
+          "resource_kinds": {
+            "굴착기(0.2㎥)": "equipment",
+            "굴착기(0.6㎥)": "equipment",
+            "물탱크(살수차)": "equipment",
+            "동력분무기": "equipment"
+          },
+          "resource_units": {
+            "굴착기(0.2㎥)": "hr",
+            "굴착기(0.6㎥)": "hr",
+            "물탱크(살수차)": "hr",
+            "동력분무기": "hr"
+          }
         },
         "quantity_input": "area",
         "surcharges": [],

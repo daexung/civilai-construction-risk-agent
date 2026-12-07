@@ -77,7 +77,13 @@
             "특별인부",
             "보통인부",
             "크레인"
-          ]
+          ],
+          "resource_kinds": {
+            "크레인": "equipment"
+          },
+          "resource_units": {
+            "크레인": "hr"
+          }
         },
         "quantity_input": "quantity",
         "surcharges": [],
