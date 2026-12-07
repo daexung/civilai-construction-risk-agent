@@ -2,6 +2,7 @@ import React, { useId, useState } from 'react';
 import { ChatResponse, ComputedResult } from '../types';
 import { conditionSummary } from '../components/StatementView';
 import demo from './demo.json';
+import { countedValue, rowShown } from './useDemoTimeline';
 import './Landing.css';
 
 const demoResponse = demo.response as unknown as ChatResponse;
@@ -34,7 +35,7 @@ function Chevron() {
   </svg>;
 }
 
-export default function LandingPreview() {
+export default function LandingPreview({ time = null }: { time?: number | null }) {
   const [selected, setSelected] = useState(0);
   const [calculationOpen, setCalculationOpen] = useState(false);
   const [basisOpen, setBasisOpen] = useState(false);
@@ -47,17 +48,19 @@ export default function LandingPreview() {
   return <div className="landing-preview-frame" aria-label="실제 견적 답변 미리보기">
     <div className="preview-amount">
       <span>도급액</span>
-      <strong>{formatAmount(demoAmount?.amount)}<small>원</small></strong>
+      <strong>{demoAmount?.amount == null ? formatAmount(null)
+        : formatAmount(countedValue(time, Number(demoAmount.amount)))}<small>원</small></strong>
       <p>부가세 포함 · {demoResponse.status === 'PARTIAL' ? '미산정 항목이 있는 참고 금액' : '표준품셈 기준 참고 금액'}</p>
     </div>
     <table className="preview-summary-table">
       <caption className="lp-sr-only">견적 요약 내역</caption>
       <tbody>
-        {summaryRows.map(row => <tr key={row.name} className={`lp-${row.color}`}>
+        {summaryRows.map((row, index) => <tr key={row.name}
+          className={`lp-${row.color}${rowShown(time, index) ? '' : ' lp-pending'}`}>
           <th scope="row"><span className="preview-category-mark" aria-hidden="true" />{row.name}</th>
           <td>{formatAmount(row.amount)}원</td>
         </tr>)}
-        <tr className="preview-total"><th scope="row">합계</th><td>{formatAmount(demoAmount?.amount)}원</td></tr>
+        <tr className={`preview-total${rowShown(time, summaryRows.length) ? '' : ' lp-pending'}`}><th scope="row">합계</th><td>{formatAmount(demoAmount?.amount)}원</td></tr>
       </tbody>
     </table>
     <div className="preview-disclosures">

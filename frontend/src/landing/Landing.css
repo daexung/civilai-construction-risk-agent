@@ -201,3 +201,23 @@
 }
 .civil-landing .lp-wordmark, .lp-footer-brand, .lp-footer > span { display: inline-flex; align-items: center; gap: 8px; }
 .civil-landing .lp-wordmark::before, .lp-footer-brand::before, .lp-footer > span::before { content: ''; width: 1.1em; height: 1.1em; flex-shrink: 0; background: url(../assets/geonsem-symbol.svg) center / contain no-repeat; }
+
+/* 견적 예시 카드 재생: 질문 타이핑 → 품셈 찾는 중 → 금액 → 내역 줄 */
+.lp-demo-status { display: inline-flex; align-items: center; gap: 8px; min-height: 18px; }
+.lp-demo-searching .lp-demo-status { color: var(--lp-primary); font-weight: 600; }
+.lp-demo-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--lp-primary); animation: lp-pulse 900ms ease-in-out infinite; }
+@keyframes lp-pulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+.lp-demo-replay { margin-block: -4px; margin-left: 4px; padding: 1px 8px; line-height: 18px; border: 1px solid var(--lp-border); border-radius: 999px; background: #fff; color: var(--lp-muted); font: inherit; cursor: pointer; animation: lp-fade-in 300ms ease both; }
+.lp-demo-replay:hover, .lp-demo-replay:focus-visible { color: var(--lp-primary); border-color: var(--lp-primary); }
+.lp-question-text { min-height: 3.2em; }
+.lp-caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -.15em; background: var(--lp-primary); animation: lp-blink 800ms steps(1) infinite; }
+@keyframes lp-blink { 50% { opacity: 0; } }
+@keyframes lp-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.lp-tools li, .preview-summary-table tr { transition: opacity 320ms ease, transform 320ms ease; }
+.lp-tools li.lp-pending, .preview-summary-table tr.lp-pending { opacity: 0; transform: translateY(6px); }
+.lp-demo-typing .preview-amount strong, .lp-demo-searching .preview-amount strong { opacity: .35; }
+.preview-amount strong { transition: opacity 240ms ease; }
+@media (prefers-reduced-motion: reduce) {
+  .lp-demo-pulse, .lp-caret, .lp-demo-replay { animation: none; }
+  .lp-tools li, .preview-summary-table tr, .preview-amount strong { transition: none; }
+}
