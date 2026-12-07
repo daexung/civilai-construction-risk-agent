@@ -36,12 +36,15 @@ with patch.object(tools,'retrieve',side_effect=lambda s:{'hits':[hit(s['query'])
  s=dialogue.load(g,tid)['session']; ids=s['item_order']; new_id=next(i for i in ids if s['items'][i]['selected_spec_id']==NEW['id']); old_id=next(i for i in ids if i!=new_id)
  assert s['items'][new_id]['status']=='PRICED',s['items'][new_id]
  assert s['items'][new_id]['priced_result']['status']=='PARTIAL'
- assert any(x['name']=='크레인' for x in s['items'][new_id]['priced_result']['unpriced'])
+ # 크레인은 가격 단계에서 고른 경비산출표 규격으로 기계손료를 낸다(tools/calc/machines.py).
+ assert not any(x['name']=='크레인' for x in s['items'][new_id]['priced_result']['unpriced'])
+ assert any(x['category']=='경비' and x['machine_code'][:4] in ('2101','2104') and x['amount'] for x in s['items'][new_id]['priced_result']['equipment_lines'])
  assert any(x['name'].startswith('하부구조') for x in s['items'][new_id]['priced_result']['unpriced'])
  assert s['items'][new_id]['computed_result']['equipment_days']['크레인']=='25/6'
  crane_line=next(x for x in s['items'][new_id]['computed_result']['unit_lines'] if x['name']=='크레인')
  assert crane_line['unit']=='hr/㎡' and crane_line['exact']=='1/15'
- assert s['items'][new_id]['priced_result']['reference_amounts']['total']=='5395000'
+ # 인력 5,395,000원 + 크레인(무한궤도 10ton, 첫 선택지) ㎡당 손료 941.8·운전원 2,362.2·연료(100원/ℓ) 46.4원 × 500㎡
+ assert s['items'][new_id]['priced_result']['reference_amounts']['total']=='7070000'
  old_before=s['items'][old_id]['computed_result']; old_rev=s['items'][old_id]['input_revision']; old_statement=s['statement']['totals']['contract_amount']
  new_price=s['items'][new_id]['priced_result']['reference_amounts']['total']
  book=load_workbook(BytesIO(tables.build_xlsx(dialogue_service.export_response(g,tid))),data_only=True)
