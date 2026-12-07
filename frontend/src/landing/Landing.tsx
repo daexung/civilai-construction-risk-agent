@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import LandingPreview from './LandingPreview';
+import RotatingQuestion from './RotatingQuestion';
 import { demoPhase, TIMELINE, typedLength, useDemoTimeline } from './useDemoTimeline';
 import BetaNotice from './BetaNotice';
 import { CONTACT_EMAIL } from '../contact';
@@ -68,6 +69,7 @@ export default function Landing({ onStart, onExample }: Props) {
       <section className="lp-container lp-hero" aria-labelledby="landing-title">
         <h1 id="landing-title">공사비 견적,<br />쉽고 간편하게.</h1>
         <p className="lp-hero-description">필요한 공사를 설명해 주세요. 견적부터 품셈 근거까지 한 번에 확인할 수 있습니다.</p>
+        <RotatingQuestion onExample={onExample} />
         <div className="lp-actions">
           <a className="lp-button" href="#demo">견적 예시 보기</a>
           <a className="lp-text-link" href="#features">어떤 기능이 있나요? <span aria-hidden="true">→</span></a>

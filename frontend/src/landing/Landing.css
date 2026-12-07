@@ -221,3 +221,25 @@
   .lp-demo-pulse, .lp-caret, .lp-demo-replay { animation: none; }
   .lp-tools li, .preview-summary-table tr, .preview-amount strong { transition: none; }
 }
+
+/* 히어로 질문 예시 돌아가기 */
+.lp-rotating { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 20px; max-width: 640px; }
+.lp-rotating-label { color: var(--lp-muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.lp-rotating-question { display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; height: 40px; padding: 0 14px 0 6px; overflow: hidden;
+  border: 1px solid var(--lp-border); border-radius: 999px; background: #fff; color: inherit; font: inherit; font-size: 15px; text-align: left; cursor: pointer;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%); transition: border-color 160ms ease, box-shadow 160ms ease; }
+.lp-rotating-question:hover, .lp-rotating-question:focus-visible { border-color: var(--lp-primary); box-shadow: 0 2px 10px rgb(0 0 0 / 8%); }
+.lp-rotating-item { display: inline-flex; align-items: center; gap: 10px; min-width: 0; animation: lp-rotate-in 420ms cubic-bezier(.2, .7, .2, 1) both; }
+.lp-rotating-kind { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 16px; }
+.lp-rotating-estimate { background: oklch(.96 .04 70); color: oklch(.5 .13 58); }
+.lp-rotating-consult { background: oklch(.96 .04 150); color: oklch(.45 .12 149); }
+.lp-rotating-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-rotating-arrow { flex-shrink: 0; color: var(--lp-primary); transition: transform 160ms ease; }
+.lp-rotating-question:hover .lp-rotating-arrow { transform: translateX(3px); }
+@keyframes lp-rotate-in { from { opacity: 0; transform: translateY(70%); } to { opacity: 1; transform: none; } }
+@media (max-width: 480px) {
+  .lp-rotating-question { height: auto; min-height: 40px; padding-block: 7px; border-radius: 20px; font-size: 14px; }
+  .lp-rotating-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.4; }
+  .lp-rotating { min-height: 92px; align-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { .lp-rotating-item { animation: none; } .lp-rotating-question, .lp-rotating-arrow { transition: none; } }

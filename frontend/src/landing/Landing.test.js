@@ -49,3 +49,12 @@ test('start and example actions use the current chat integration', () => {
   act(() => Simulate.click(container.querySelector('.lp-example-button')));
   expect(onExample).toHaveBeenCalledWith('철근콘크리트 벽체 260㎥를 32m 붐 펌프차로 타설하면 비용이 얼마나 드나요?');
 });
+
+test('rotating hero question starts chat with that example', () => {
+  const onExample = jest.fn();
+  act(() => root.render(<Landing onStart={() => {}} onExample={onExample} />));
+  const button = container.querySelector('.lp-rotating-question');
+  expect(button.textContent).toContain('자동문 3개소 설치비 견적 내주세요');
+  act(() => Simulate.click(button));
+  expect(onExample).toHaveBeenCalledWith('자동문 3개소 설치비 견적 내주세요');
+});
