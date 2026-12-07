@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import date, datetime
 from decimal import Decimal, ROUND_DOWN
 from functools import lru_cache
@@ -280,6 +281,22 @@ def _machine_rows(spec: dict, line: dict, version: dict | None,
     return [depreciation, operator, fuel]
 
 
+_SOURCE_ROW_LABEL = re.compile(r"^원문행\s*\d+\s*/\s*")
+_PERSON_UNIT = re.compile(r"\(인\)$")
+
+
+def _trade_name(name: str, wage_names: set[str] | dict) -> str:
+    """원문 표에서 옮긴 직종 칸의 표기(띄어쓰기·줄바꿈, 끝의 '(인)' 단위, '원문행 N /' 꼬리표,
+    '작업/직종' 꼴)를 노임단가 표의 직종 이름과 맞춘다. 맞는 이름이 없으면 원래 이름을 돌려준다."""
+    if name in wage_names:
+        return name
+    text = _PERSON_UNIT.sub("", re.sub(r"\s+", "", _SOURCE_ROW_LABEL.sub("", name)))
+    if text in wage_names:
+        return text
+    last = text.rsplit("/", 1)[-1]
+    return last if "/" in text and last in wage_names else name
+
+
 def price_unit(spec: dict, unit_lines: list[dict], rate_version: dict | None,
                inputs: dict | None = None, basis_date: str | date | None = None) -> dict:
     """applied 품량으로만 금액을 산출하며, 없는 단가/기계경비는 null로 남긴다."""
@@ -311,7 +328,11 @@ def price_unit(spec: dict, unit_lines: list[dict], rate_version: dict | None,
         line_quantity = _line_quantity(line, inputs, primary_quantity_input)
         if line_quantity == 0:
             continue
-        code = codes.get(line["name"]) or names_to_codes.get(line["name"])
+        trade = _trade_name(line["name"], names_to_codes) if line["kind"] == "labor" else line["name"]
+        code = codes.get(line["name"]) or names_to_codes.get(trade)
+        if code and rate_version and line["kind"] == "labor" \
+                and (rate_version["rates"].get(code) or {}).get("name") != trade and trade in names_to_codes:
+            code = names_to_codes[trade]  # 명세 번호가 다른 직종을 가리키면 이름이 맞는 번호를 쓴다
         category = {"labor": "노무비", "equipment": "경비", "material": "재료비"}[line["kind"]]
         row = {"kind": line["kind"], "category": category,
                "name": line["name"], "unit": (line["unit"].split("/", 1)[0]
@@ -348,7 +369,7 @@ def price_unit(spec: dict, unit_lines: list[dict], rate_version: dict | None,
         else:
             code = row["rate_code"]
             wage = rate_version["rates"].get(code) if code else None
-            if not wage or wage["daily"] is None or wage["name"] != line["name"]:
+            if not wage or wage["daily"] is None or wage["name"] != trade:
                 row["reason"] = (f"노임 직종 대응 없음: {line['name']}" if code is None
                                  else "해당 직종의 공표 노임단가 없음")
                 labor_missing = True
