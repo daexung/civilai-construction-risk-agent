@@ -908,7 +908,10 @@ def per_unit(spec: dict, inputs: dict, *, labor_only: bool = False) -> dict:
             per_quantity = (source_rate * activity_factor / activity_base
                             * quantity_multiplier * rate_multiplier)
             resource_unit = activity.get("resource_units", {}).get(trade, "인")
-            lines.append({"kind": "labor", "name": trade,
+            # 주 표와 같은 규칙: 시간·대 단위 자원(크레인 hr 등)은 노무비가 아니라 장비다.
+            activity_kind = activity.get("resource_kinds", {}).get(
+                trade, "equipment" if resource_unit in ("hr", "h", "대") else "labor")
+            lines.append({"kind": activity_kind, "name": trade,
                           "unit": f"{resource_unit}/{activity_quantity_unit or activity_quantity_name}",
                           "exact": str(per_quantity), "applied": _exact_text(per_quantity), "places": 0,
                           "quantity_input": activity_quantity_name,

@@ -162,7 +162,13 @@
             "궤도공",
             "보통인부",
             "굴착기+ 부착용집게"
-          ]
+          ],
+          "resource_kinds": {
+            "굴착기+ 부착용집게": "equipment"
+          },
+          "resource_units": {
+            "굴착기+ 부착용집게": "hr"
+          }
         },
         "quantity_input": "quantity",
         "surcharges": [],

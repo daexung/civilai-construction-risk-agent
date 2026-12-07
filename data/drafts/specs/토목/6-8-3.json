@@ -236,7 +236,13 @@
             "배관공(수도)\n(인)",
             "보통인부\n(인)",
             "크레인\n(hr)"
-          ]
+          ],
+          "resource_kinds": {
+            "크레인\n(hr)": "equipment"
+          },
+          "resource_units": {
+            "크레인\n(hr)": "hr"
+          }
         },
         "quantity_input": "quantity",
         "surcharges": [],

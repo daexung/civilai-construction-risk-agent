@@ -238,7 +238,13 @@
             "특별 인부",
             "플랜트 용접공",
             "크레인 (시간)"
-          ]
+          ],
+          "resource_kinds": {
+            "크레인 (시간)": "equipment"
+          },
+          "resource_units": {
+            "크레인 (시간)": "hr"
+          }
         },
         "quantity_input": "quantity",
         "surcharges": [

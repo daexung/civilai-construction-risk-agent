@@ -203,6 +203,12 @@
               "840": "p451-t0",
               "860": "p451-t0"
             }
+          },
+          "resource_kinds": {
+            "크레인\n(hr)": "equipment"
+          },
+          "resource_units": {
+            "크레인\n(hr)": "hr"
           }
         },
         "quantity_input": "quantity",
