@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import re
@@ -21,7 +22,8 @@ _WORKS = {
     "철거": re.compile(r"철거|제거|뜯어"),
 }
 _SURFACES = re.compile(r"조적벽|콘크리트(?:벽|바닥|면)|벽돌벽|벽면|바닥면|벽|바닥")
-_CONNECTOR = re.compile(r"\s*(또는|혹은|아니면|그리고|및|하고|와|과|,|/|\+)\s*")
+# '와/과'는 띄어 쓴 조사일 때만 연결어로 본다(와이어메시·결과처럼 낱말 안의 글자는 나누지 않는다).
+_CONNECTOR = re.compile(r"\s*(또는|혹은|아니면|그리고|및|하고|(?:와|과)(?=\s)|,|/|\+)\s*")
 _ALTERNATIVES = {"또는", "혹은", "아니면"}
 _ADVICE = re.compile(r"(?:해야\s*하는지|해야\s*할지|아야\s*하는지|아야\s*할지|필요한지|여부|할지\s*말지)")
 _NEGATION = re.compile(r"제외|빼고|하지\s*말|안\s*해|불필요")
@@ -70,9 +72,38 @@ def _span(text: str, start: int, end: int) -> dict[str, Any]:
     return {"text": text[start:end], "start": start, "end": end}
 
 
+_REVISION_NOTE = re.compile(r"\s*\(['‘’]?\d\d[^()]*년[^()]*\)")
+
+
+@functools.lru_cache(maxsize=1)
+def _section_titles() -> tuple[str, ...]:
+    """계산 가능한 품셈 절 제목 중 연결 표현이 든 것(개정 연도 표기를 뗀 것 포함). 긴 제목부터."""
+    from backend.agent.rules.specs import load_specs
+    titles = set()
+    for spec in load_specs().values():
+        for title in (spec["title"], _REVISION_NOTE.sub("", spec["title"]).strip()):
+            if len(title) >= 3 and _CONNECTOR.search(title):
+                titles.add(title)
+    return tuple(sorted(titles, key=len, reverse=True))
+
+
+def _title_ranges(text: str) -> list[tuple[int, int]]:
+    """문장에 품셈 절 제목이 그대로 있으면 그 범위. 제목 안의 '및'·'/'·쉼표로는 요청을 나누지 않는다."""
+    ranges = []
+    for title in _section_titles():
+        start = text.find(title)
+        while start >= 0:
+            ranges.append((start, start + len(title)))
+            start = text.find(title, start + 1)
+    return ranges
+
+
 def _split_segments(text: str) -> list[dict[str, Any]]:
     segments, start = [], 0
+    protected = _title_ranges(text)
     for match in _CONNECTOR.finditer(text):
+        if any(a <= match.start(1) and match.end(1) <= b for a, b in protected):
+            continue
         left, right = start, match.start()
         while left < right and text[left].isspace():
             left += 1

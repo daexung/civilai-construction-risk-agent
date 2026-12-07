@@ -303,6 +303,17 @@ def main() -> int:
     add("model failure returns explicitly unconfirmed, never ready", failure["calculation"]["mode"] == "not_ready"
         and bool(failure["unconfirmed_scope"]) and bool(failure["questions"]))
 
+    def asked(text):
+        return [span["text"] for span in analyze_request(text)["scope_spans"]
+                if span["classification"] in ("requested", "unconfirmed")]
+    titled = asked("공통 품셈 2-10-1 비계주위 보호막 설치 및 해체 기준으로 견적 내줘. 물량: 10㎡")
+    revised = asked("건축 품셈 1-1-1 기본철골공수('08, '13년 보완) 기준으로 견적 내줘. 물량: 10t")
+    inside_word = asked("건축 품셈 8-1-3 와이어메시 바닥깔기 기준으로 견적 내줘. 물량: 10㎡")
+    two_works = asked("벽 도배와 천장 도장 해줘")
+    add("품셈 제목 안의 및·쉼표, 낱말 안의 '와'로는 나누지 않고, 띄어 쓴 '와'는 나눈다",
+        len(titled) == 1 and "설치 및 해체" in titled[0] and len(revised) == 1 and len(inside_word) == 1
+        and two_works == ["벽 도배", "천장 도장 해줘"])
+
     for name, passed in checks:
         print(f"{'PASS' if passed else 'FAIL'} {name}")
     failed = [name for name, passed in checks if not passed]
