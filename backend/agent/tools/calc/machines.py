@@ -17,6 +17,8 @@ FAMILIES = ROOT / "data/rates/equipment_families.json"
 RATES = ROOT / "data/rates/equipment_rates.json"
 UNKNOWN = "모름"
 HOUR_UNITS = {"hr", "h", "시간"}
+DAY_UNITS = {"대·일", "대일", "일"}  # 1일 = 8시간(품셈 8-1-6, 임금 1일 8시간 기준)
+HOURS_PER_DAY = 8
 FUEL_FIELDS = {"경유": "fuel_price", "휘발유": "fuel_price_gasoline", "중유": "fuel_price_heavy_oil"}
 
 _UNIT = {"ton": "ton", "t": "ton", "톤": "ton", "㎥": "㎥", "m3": "㎥", "ℓ": "ℓ", "l": "ℓ", "L": "ℓ",
@@ -106,7 +108,12 @@ def priced_line(line: dict, spec: dict) -> bool:
     setting = spec.get("quantity_model", {}).get("params", {}).get("equipment")
     own = line["name"] == "콘크리트펌프차" or (isinstance(setting, dict) and setting.get("line_name") == line["name"])
     return line.get("kind") == "equipment" and not own \
-        and str(line.get("unit", "")).split("/", 1)[0] in HOUR_UNITS
+        and str(line.get("unit", "")).split("/", 1)[0] in HOUR_UNITS | DAY_UNITS
+
+
+def hours_per_unit(line: dict) -> int:
+    """장비 줄 수량 1단위의 운전시간. 대·일은 8시간이다."""
+    return HOURS_PER_DAY if str(line.get("unit", "")).split("/", 1)[0] in DAY_UNITS else 1
 
 
 def chosen(line_name: str, component: dict, values: dict) -> str | None:

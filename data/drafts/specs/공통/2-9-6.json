@@ -51,8 +51,15 @@
           "table": "p113-t3",
           "column_input": "수량",
           "trades": [
-            "특별인부"
-          ]
+            "특별인부",
+            "크레인"
+          ],
+          "resource_kinds": {
+            "크레인": "equipment"
+          },
+          "resource_units": {
+            "크레인": "hr"
+          }
         },
         "quantity_input": "quantity",
         "surcharges": [],

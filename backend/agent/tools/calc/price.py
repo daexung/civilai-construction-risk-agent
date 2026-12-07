@@ -308,6 +308,16 @@ def _catalog_machine_rows(line: dict, quantity: Decimal, rate_version: dict | No
     if equipment_version is None:
         return [], "기준일에 적용 가능한 건설기계 경비산출표 없음"
     rows, missing = [], []
+    day_hours = machines.hours_per_unit(line)
+    unit = line["unit"]
+    day_citations = []
+    if day_hours != 1:
+        # 대·일 수량은 1일 8시간으로 운전시간을 낸다(품셈 8-1-6 2. 기계손료의 1일 8시간, 임금 1일 8시간 기준).
+        quantity = quantity * day_hours
+        unit = "hr/" + unit.split("/", 1)[1] if "/" in unit else "hr"
+        day_citations = [_standard_citation("8-1-6", "기계경비 적산요령", 223,
+            "2. 기계손료 : … 관리비에 대하여는 1일 8시간을 초과할 경우라도 8시간으로 계산하여야 한다."),
+            _operator_hours_citation()]
     for part in parts:
         if not part["candidates"]:
             missing.append(f"경비산출표에서 찾지 못한 장비: {part['label']}")
@@ -319,13 +329,15 @@ def _catalog_machine_rows(line: dict, quantity: Decimal, rate_version: dict | No
         machine = equipment_version["machines"][code]
         label = machines.machine_label(code)
         base = {"kind": "equipment_component", "machine_code": code, "machine_spec": machine["spec"],
-                "unit": line["unit"], "quantity": _exact(quantity), "rate_code": None,
+                "unit": unit, "quantity": _exact(quantity), "rate_code": None,
                 "amount_exact": None, "amount": None, "reason": None}
+        if day_hours != 1:
+            base["hours_formula"] = f"{_exact(quantity / day_hours)}{line['unit'].split('/', 1)[0]} × {day_hours}hr"
         hourly = Decimal(machine["hourly_depreciation"])
         exact = quantity * hourly
         rows.append({**base, "category": "경비", "name": f"{label} 기계손료", "unit_price": _exact(hourly),
                      "amount_exact": _exact(exact), "amount": _money(_truncate(exact, "0.1"), 1),
-                     "citations": list(line.get("citations", [])) + [
+                     "citations": list(line.get("citations", [])) + day_citations + [
                          _machine_citation(code, machine, "시간당 손료", str(machine["hourly_depreciation"])),
                          _standard_citation("8-1-5", "기계경비 용어와 정의", 223,
                              "손료계수의 합계를 곱한 값을 말한다. (원미만의 값은 절사한다.)"),

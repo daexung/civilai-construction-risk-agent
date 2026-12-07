@@ -72,11 +72,15 @@
           "trades": [
             "궤도공",
             "보통인부",
-            "측량중급기술자"
-          ],
-          "equipment": [
+            "측량중급기술자",
             "크레인"
-          ]
+          ],
+          "resource_kinds": {
+            "크레인": "equipment"
+          },
+          "resource_units": {
+            "크레인": "hr"
+          }
         },
         "quantity_input": "quantity",
         "surcharges": [],

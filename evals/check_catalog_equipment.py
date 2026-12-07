@@ -150,6 +150,21 @@ def main() -> int:
     checks.append(("K20 경비산출표에 없는 장비는 사유와 함께 미산정",
                    any(u["reason"] == "경비산출표에서 찾지 못한 장비: 트럭" for u in truck["unpriced"])))
 
+    day = price_unit({"quantity_model": {"params": {}}, "inputs": [], "cost_rules": [], "not_calculated": []},
+                     [{"kind": "equipment", "name": "32ton 불도저", "unit": "대·일", "applied": "1/2",
+                       "citations": []}], rates, {}, "2026-10-01")
+    dozer = by_name(day["equipment_lines"], "불도저(무한궤도) 32ton 기계손료")
+    checks.append(("K21 대·일 수량은 1일 8시간으로 운전시간(0.5대·일 → 4hr)",
+                   dozer["quantity"] == "4" and dozer["unit"] == "hr"
+                   and Decimal(dozer["amount_exact"]) == 4 * saved["0101-0032"]["hourly_depreciation"]))
+    track = spec("토목/4-4-2")
+    from backend.agent.tools.calc.per_unit import per_unit
+    lines = per_unit(track, {"quantity": "10", "end_type": "일단"})["unit_lines"]
+    checks.append(("K22 표의 크레인(hr)은 장비 줄: 토목 4-4-2, 공통 2-9-6",
+                   by_name(lines, "크레인")["kind"] == "equipment"
+                   and by_name(per_unit(spec("공통/2-9-6"), {"quantity": "10"})["unit_lines"], "크레인")["kind"]
+                   == "equipment"))
+
     for name, passed in checks:
         print(f"{'PASS' if passed else 'FAIL'} {name}")
     print(f"통과 {sum(passed for _, passed in checks)} / 전체 {len(checks)}")
