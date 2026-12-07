@@ -435,7 +435,7 @@ def main() -> int:
 
     # 11. 별칭표에 없는 원문 단위(주·필지·회)는 글자 그대로만 같고, 환산하지 않는다.
     from backend.agent.estimate.state import same_unit
-    checks.append(("C13 원문 단위 비교: 주=주, 회=회, 루베=㎥, cm≠m, 주≠개",
+    checks.append(("C14 원문 단위 비교: 주=주, 회=회, 루베=㎥, cm≠m, 주≠개",
                    same_unit("주", "주") and same_unit(" 회", "회") and same_unit("루베", "㎥")
                    and not same_unit("cm", "m") and not same_unit("주", "개") and not same_unit(None, None)))
 
