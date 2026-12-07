@@ -9,6 +9,7 @@
 - 조건 값: when / blocked_if / blocked_if_all 이 없는 입력을 쓰거나, 선택지 밖 값과 비교하면 영원히 안 맞는다.
 - 비용 분류: cost_rules[].category 는 재료비·노무비·경비 중 하나(원가계산서가 이 세 칸만 더한다).
 - 표 참조: quantity_model 이 가리키는 표 id 가 카드의 tables 에 있는지.
+- 노임 번호: crew.rate_codes 의 번호가 노임단가 표에서 같은 직종을 가리키는지(다르면 그 직종이 조용히 미산정). 고치기: scripts/fix_rate_codes.py
 - 대표값 표(data/defaults/input_assumptions.json): 카드의 모든 입력에 항목이 있고, 대표값·키워드가 선택지 안에 있는지.
 
 예전부터 있던 결함은 evals/spec_lint_known.json 에 적어 두고 새 결함만 실패로 본다. 고치면 목록에서 지운다.
@@ -29,6 +30,18 @@ KNOWN = ROOT / "evals/spec_lint_known.json"
 CATEGORIES = {"재료비", "노무비", "경비"}
 ASSUMPTIONS = ROOT / "data/defaults/input_assumptions.json"
 KINDS = {"work", "site", "special", "quantity"}
+RATES = ROOT / "data/rates/labor_rates.json"
+
+
+def wage_names() -> dict[str, str]:
+    """노임 직종번호 → 직종 이름(모든 판)."""
+    names: dict[str, str] = {}
+    for version in json.loads(RATES.read_text(encoding="utf-8"))["versions"]:
+        names.update({code: rate["name"] for code, rate in version["rates"].items()})
+    return names
+
+
+WAGE_NAMES = wage_names()
 
 
 def walk(node, key=None):
@@ -123,6 +136,11 @@ def check(package: dict) -> list[str]:
             found.append(f"비용 규칙 기준 '{rule['base']}' 는 계산기가 지원하지 않음(가격 계산 오류)")
         if "category" in rule and rule["category"] not in CATEGORIES:
             found.append(f"비용 분류 '{rule['category']}' 는 재료비·노무비·경비가 아님(가격 계산 오류)")
+    for key, value in walk(model):
+        if key == "rate_codes" and isinstance(value, dict):
+            for trade, code in value.items():
+                if code and WAGE_NAMES.get(str(code)) != trade:
+                    found.append(f"노임 번호 '{trade}' → {code}({WAGE_NAMES.get(str(code), '없는 번호')}) 직종 다름(미산정)")
     table_ids = {table.get("id") for table in spec.get("tables", [])}
     table_ids |= {(table.get("cite") or {}).get("table_id") for table in spec.get("tables", [])}
     for key, value in walk(model):
@@ -218,6 +236,10 @@ def _selftest():
     card["quantity_model"]["params"]["surcharges"][0] = {"when": {"input": "road", "equals": "시가지 도로"},
                                                          "applies_to": ["특별 인부"]}
     card["cost_rules"] = [{"category": "경비", "base": "labor_subtotal", "name": "x", "rate": "0.02", "cite": {}}]
+    assert check(card) == [], check(card)
+    card["quantity_model"]["params"]["crew"] = {"rate_codes": {"내장공": "1014", "보통인부": "1002", "기타": ""}}
+    assert check(card) == ["노임 번호 '내장공' → 1014(보링공) 직종 다름(미산정)"], check(card)
+    card["quantity_model"]["params"]["crew"]["rate_codes"]["내장공"] = "1030"
     assert check(card) == [], check(card)
     bad = check_assumptions(card, {"road": {"kind": "site", "default": "시가지", "keywords": {"교외": ["x"]}}})
     assert len(bad) == 2 and all("선택지에 없음" in f for f in bad), bad
