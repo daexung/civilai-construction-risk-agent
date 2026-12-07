@@ -46,9 +46,32 @@ def _explicit_candidate(query: str, candidates: list[dict], specs: dict) -> dict
     return method_candidates[0]
 
 
+def _explicit_section(query: str, specs: dict) -> tuple[str, str] | None:
+    """요청에 계산 가능한 절 번호(8-3-1, 2104-0010)가 그대로 있고, 적힌 부문까지 맞춰 하나로 정해지면 그 절.
+    번호만 있고 같은 번호가 여러 부문에 있으면(공통 6-1-1·건축 6-1-1) 정하지 않는다."""
+    if _NEGATED.search(query):
+        return None
+    named = [key for key in specs if re.search(rf"(?<![\d-]){re.escape(key[1])}(?![\d-])", query)]
+    if any(division and division in query for division, _ in specs):  # 부문을 적었으면 그 부문만
+        named = [key for key in named if key[0] and key[0] in query]
+    return named[0] if len(named) == 1 else None
+
+
 def decide(hits: list[dict], specs: dict[tuple[str, str], list[dict]], margin: float = MARGIN,
            query: str = "") -> dict:
     """청크 순위와 명세 목록으로 결정·후보·이유를 돌려준다."""
+    stated = _explicit_section(query, specs) if query else None
+    if stated:
+        division, section_no = stated
+        spec = specs[stated][0]
+        chosen = {"division": division, "section_no": section_no,
+                  "section": f"{division} {section_no} {spec['title']}", "score": 0.0,
+                  "has_spec": True, "spec_id": spec["id"]}
+        others = [c for c in decide(hits, specs, margin)["candidates"]
+                  if (c["division"], c["section_no"]) != stated][:2]
+        return {"decision": "chosen", "confirmed": True, "candidates": [chosen, *others],
+                "reason": f"요청에 적힌 절 번호({division} {section_no})와 일치합니다",
+                "spec_id": spec["id"], "selected": chosen, "selection_source": "explicit_section"}
     by_section: dict[tuple[str | None, str], dict] = {}
     best_scores = {}
     for hit in hits:
