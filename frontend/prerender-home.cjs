@@ -82,6 +82,40 @@ for (const [page, meta] of Object.entries(PUBLIC_PAGE_META)) {
   }
 }
 
+// Public 품셈 pages: /pumsem and /pumsem/<slug>, written as static HTML.
+const Pumsem = require('./src/pumsem/PumsemPages');
+for (const page of [null, ...Pumsem.PUMSEM_PAGES]) {
+  const meta = Pumsem.pumsemMeta(page);
+  const pathname = Pumsem.pumsemPath(page);
+  const url = `https://www.geonsem.com${encodeURI(pathname)}`;
+  let document = template.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttribute(meta.title)}</title>`);
+  for (const [name, value] of [['description', meta.description], ['og:title', meta.title], ['og:description', meta.description], ['og:url', url]]) {
+    const attribute = name.startsWith('og:') ? 'property' : 'name';
+    document = document.replace(new RegExp(`<meta ${attribute}="${name}" content="[^"]*"\s*\/?>`),
+      `<meta ${attribute}="${name}" content="${escapeAttribute(value)}" />`);
+  }
+  document = document.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, `<link rel="canonical" href="${url}" />`);
+  const data = publicStructuredData();
+  data['@graph'].push({ '@type': 'WebPage', '@id': `${url}#webpage`, url, name: meta.title, description: meta.description,
+    inLanguage: 'ko-KR', isPartOf: { '@id': 'https://www.geonsem.com/#website' } });
+  document = document.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/,
+    `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\u003c')}</script>`);
+  const content = renderToString(React.createElement(Pumsem.default, { slug: page ? page.slug : null }));
+  document = document.replace(root, `<div id="root" data-prerendered="${page ? `pumsem/${page.slug}` : 'pumsem'}">${content}</div>`);
+  const directory = path.join(build, ...pathname.split('/').filter(Boolean));
+  fs.mkdirSync(directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, 'index.html'), document, 'utf8');
+  if (!document.includes(escapeAttribute(meta.title)) || (page && !document.includes(escapeAttribute(Pumsem.firstNote(page)).slice(2, 30)))) {
+    throw new Error(`Pumsem page ${pathname} failed prerender verification`);
+  }
+}
+
+// Add the 품셈 pages to the built sitemap so it always matches pages.json.
+const sitemapPath = path.join(build, 'sitemap.xml');
+const pumsemUrls = [null, ...Pumsem.PUMSEM_PAGES]
+  .map(page => `  <url><loc>https://www.geonsem.com${Pumsem.pumsemPath(page)}</loc></url>`).join('\n');
+fs.writeFileSync(sitemapPath, fs.readFileSync(sitemapPath, 'utf8').replace('</urlset>', `${pumsemUrls}\n</urlset>`), 'utf8');
+
 const html = fs.readFileSync(indexPath, 'utf8');
 const required = [
   '건셈', '공사비 견적', '품셈 상담', '엑셀 출력', 'href="/chat"',
