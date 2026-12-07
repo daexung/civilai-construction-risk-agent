@@ -1210,6 +1210,19 @@ def main() -> int:
                    legacy["status"] == "MISSING_INFO" and "estimate_current" not in legacy
                    and all("ref" not in q for q in legacy["questions"])))
 
+    # 14. 범위 카드·계속 카드 이름: 요청 문장 전체를 작업 이름처럼 부르지 않는다.
+    from backend.agent.estimate import dialogue as estimate_dialogue, scope as estimate_scope
+    whole = "건축 품셈 5-2-3 천장 석고판 설치(나사고정) 기준으로 견적 내줘. 물량: 천장 바탕용 1겹 100㎡"
+    asks = estimate_dialogue._scope_questions(estimate_scope.analyze_request(whole), 1)
+    spec_id = next(key for key, spec in estimate_dialogue.load_specs().items()
+                   if spec["division"] == "건축" and spec["section_no"] == "5-2-3")
+    label = estimate_dialogue._item_label({"request_text": whole, "selected_spec_id": spec_id})
+    checks.append(("D14 문장 전체 미확정 구절: 문장을 되풀이하지 않고 포함·제외만, 계속 카드는 품셈 이름",
+                   len(asks) == 1 and whole not in asks[0]["ask"] and asks[0]["choices"] == ["계산에 포함", "작업에서 제외"]
+                   and label.startswith("건축 5-2-3 ") and whole not in label
+                   and estimate_dialogue._item_label({"request_text": whole}, {"original_request": whole}) == "요청하신 작업"
+                   and estimate_dialogue._item_label({"request_text": "벽체 도배 50㎡"}, {"original_request": whole}) == "벽체 도배 50㎡"))
+
     for name, passed in checks:
         print(f"{'PASS' if passed else 'FAIL'} {name}")
     print(f"통과 {sum(passed for _, passed in checks)} / 전체 {len(checks)}")
