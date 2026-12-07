@@ -125,6 +125,15 @@ def unit_key(unit: str | None) -> str | None:
     return None
 
 
+def same_unit(unit: str | None, field_unit: str | None) -> bool:
+    """물량 단위가 명세 물량 칸의 단위와 같은지. 별칭표에 있는 단위는 별칭으로 맞추고(㎥=루베),
+    별칭표에 없는 원문 단위(주·필지·회·도곽 등)는 글자 그대로 같을 때만 같다고 본다(환산하지 않음)."""
+    key, field_key = unit_key(unit), unit_key(field_unit)
+    if key or field_key:
+        return key is not None and key == field_key
+    return bool(unit) and bool(field_unit) and _norm(unit) == _norm(field_unit)
+
+
 def question_version(*parts) -> str:
     return hashlib.sha1(json.dumps(parts, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:10]
 

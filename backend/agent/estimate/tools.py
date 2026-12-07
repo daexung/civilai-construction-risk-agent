@@ -22,7 +22,7 @@ from fractions import Fraction
 from backend.agent.estimate.aggregate import aggregate
 from backend.agent.estimate.state import (COMMON_FIELDS, EstimateItem, EstimateSession, PlanError, choose_work,
                                           new_session, question_version, set_common, set_explicit, set_quantity,
-                                          unit_key)
+                                          same_unit, unit_key)
 from backend.agent.nodes.compute import CALCULATORS, calculator_for
 from backend.agent.tools.calc.generated import (registered_module_for, registered_python_module_for,
                                                  check_registered_blocked)
@@ -174,7 +174,10 @@ def _build_conditions(item: EstimateItem, spec: dict) -> tuple[dict, str | None]
         if quantity and quantity_field.get("unit_by") and not quantity_field.get("unit"):
             quantity = None  # 작업 종류를 아직 몰라 단위를 정할 수 없다. 작업 종류를 받은 뒤 같은 단위로 확인한다.
         if quantity:
-            if unit_key(quantity["unit"]) and unit_key(quantity["unit"]) == unit_key(quantity_field.get("unit")):
+            if same_unit(quantity["unit"], quantity_field.get("unit")):
+                conditions[quantity_field["name"]] = quantity["value"]
+            elif not quantity_field.get("unit") and not quantity_field.get("unit_by") and not quantity.get("unit"):
+                # 원문이 단위를 정하지 않은 물량 칸(설치 수량 등)은 카드에 단위 없이 답한 수를 그대로 쓴다.
                 conditions[quantity_field["name"]] = quantity["value"]
             else:
                 mismatch = (f"요청 물량 {quantity['value']}{quantity['unit']}는 이 공종의 물량 단위"
@@ -363,8 +366,9 @@ def set_conditions(session: EstimateSession, user_text: str, *, values: dict | N
         elif source != "answer" and (_fraction(quantity.get("value")), unit_key(quantity.get("unit"))) \
                 not in _quantities(quantity["evidence"]):
             rejected["quantity"] = "물량 값·단위가 근거와 다릅니다"
-        elif unit_key(quantity.get("unit")) is None or (
-                quantity_field and unit_key(quantity["unit"]) != unit_key(quantity_field.get("unit"))):
+        elif (not quantity_field and unit_key(quantity.get("unit")) is None) or (
+                quantity_field and not same_unit(quantity["unit"], quantity_field.get("unit"))
+                and not (quantity_field.get("unit") is None and not quantity.get("unit"))):
             rejected["quantity"] = f"물량 단위가 맞지 않습니다: {quantity.get('unit')}"
         else:
             try:

@@ -433,6 +433,12 @@ def main() -> int:
     for name, check in stale_checks():
         guarded(checks, name, check)
 
+    # 11. 별칭표에 없는 원문 단위(주·필지·회)는 글자 그대로만 같고, 환산하지 않는다.
+    from backend.agent.estimate.state import same_unit
+    checks.append(("C14 원문 단위 비교: 주=주, 회=회, 루베=㎥, cm≠m, 주≠개",
+                   same_unit("주", "주") and same_unit(" 회", "회") and same_unit("루베", "㎥")
+                   and not same_unit("cm", "m") and not same_unit("주", "개") and not same_unit(None, None)))
+
     for name, passed in checks:
         print(f"{'PASS' if passed else 'FAIL'} {name}")
     print(f"통과 {sum(passed for _, passed in checks)} / 전체 {len(checks)}")
