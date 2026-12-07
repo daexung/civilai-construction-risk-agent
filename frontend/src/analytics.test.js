@@ -19,10 +19,15 @@ test('opt out drops events and opt in restores collection without identifying th
   expect(sanitizeAnalyticsEvent({ event: '$pageview', properties: { page: '/' } }).properties.$current_url).toBe(window.location.origin + '/');
 });
 
-test.each(['/guide', '/examples'])('public %s page views retain only the allowed page path', page => {
+test.each(['/guide', '/examples', '/pumsem', '/pumsem/arch-5-2-3'])('public %s page views retain only the allowed page path', page => {
   const result = sanitizeAnalyticsEvent({ event: '$pageview', properties: { page, '$referrer': 'private', question: 'private' } });
   expect(result.properties.$current_url).toBe(window.location.origin + page);
   expect(result.properties.$pathname).toBe(page);
   expect(result.properties.$referrer).toBeUndefined();
   expect(result.properties.question).toBeUndefined();
+});
+
+test('품셈 paths outside the page pattern are reported as /other', () => {
+  const result = sanitizeAnalyticsEvent({ event: '$pageview', properties: { page: '/pumsem/anything?q=private' } });
+  expect(result.properties.$pathname).toBe('/other');
 });

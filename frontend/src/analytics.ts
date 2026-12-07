@@ -20,8 +20,12 @@ export function setAnalyticsAllowed(allowed: boolean): void {
   else { lastPage = ''; void client?.then(value => { if (value) value.opt_in_capturing({ captureEventName: false }); else client = null; }); }
 }
 
+// Public pages only: fixed pages plus /pumsem and /pumsem/<division>-<section> (no user data in these paths).
+const PUBLIC_PAGES = ['/', '/chat', '/guide', '/examples', '/terms', '/privacy'];
+const isPublicPage = (path: string) => PUBLIC_PAGES.includes(path) || /^\/pumsem(\/[a-z]+-[0-9]+(-[0-9]+)*)?$/.test(path);
+
 function safePage(path: string): string {
-  return ['/', '/chat', '/guide', '/examples', '/terms', '/privacy'].includes(path) ? path : '/other';
+  return isPublicPage(path) ? path : '/other';
 }
 
 // A strict allowlist also removes SDK-generated referrers, page titles and query strings.
@@ -65,7 +69,7 @@ export function trackEvent(event: 'question_submitted' | 'estimate_downloaded' |
 }
 
 export function trackPage(path: string): void {
-  if (!['/', '/chat', '/guide', '/examples', '/terms', '/privacy'].includes(path) || lastPage === path) return;
+  if (!isPublicPage(path) || lastPage === path) return;
   lastPage = path;
   void getClient().then(value => { if (analyticsAllowed()) value?.capture('$pageview', { page: path }); }).catch(() => {});
 }
