@@ -41,3 +41,13 @@ REACT_APP_POSTHOG_HOST=https://us.i.posthog.com
 PostHog Web Analytics에서 방문 추이를 보고 Insights에서 이벤트별 이용 추이를 추가한다.
 설치 확인 이벤트는 `environment=installation_test`로 별도 표시한다. 실제 대시보드 집계에서 제외한다.
 SDK는 비동기 청크로 불러오며 대화 렌더링·서버 응답을 기다리게 하지 않는다.
+
+## 운영자 대시보드 방문 통계
+
+서버(`backend/api/posthog_stats.py`)가 PostHog Query API(HogQL)로 기간 방문자·페이지뷰·질문 전송·엑셀 다운로드, 날짜별 방문자, 많이 본 페이지를 조회해 `/api/admin/summary`의 `visits`로 준다.
+
+- `POSTHOG_PERSONAL_API_KEY`: Personal API key(프리셋 "Performing analytics queries", 프로젝트 한정). Secret Manager `posthog-personal-api-key`를 Cloud Run 환경변수로 참조한다. 프론트에 넣지 않는다.
+- `POSTHOG_PROJECT_ID`(선택): 없으면 `@current`(키 사용자의 현재 프로젝트).
+- `POSTHOG_API_HOST`(선택): 기본 `https://us.posthog.com`.
+- 같은 기간은 5분 캐시한다. 키가 없거나 조회가 실패해도 대시보드의 다른 숫자는 그대로 나온다.
+- 방문자는 브라우저 식별자 기준이며 운영자 본인 방문도 포함된다.

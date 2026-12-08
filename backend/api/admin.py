@@ -8,7 +8,7 @@ from uuid import UUID
 import psycopg
 from fastapi import APIRouter, Header, HTTPException, Query
 
-from backend.api import chat_storage
+from backend.api import chat_storage, posthog_stats
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 KST = timezone(timedelta(hours=9))
@@ -100,6 +100,7 @@ def _outside(conn, start: datetime, end: datetime, excluded: list[str]) -> dict:
 def summary(period: str = Query("7d", pattern="^(today|7d|30d)$"), authorization: str | None = Header(default=None)):
     _admin_user(authorization)
     start, end, today = _window(period)
+    visits = posthog_stats.visits(start, end)
     try:
         with chat_storage.connection() as conn:
             accounts = conn.execute(
@@ -141,7 +142,7 @@ def summary(period: str = Query("7d", pattern="^(today|7d|30d)$"), authorization
         return {"period": period, "timezone": "Asia/Seoul", "as_of": end, "start": start,
                 "accounts": accounts, "runs": runs, "latency": latency, "feedback": ratings,
                 "general_feedback": opinions, "trend": trend, "recent_failures": failures, "outside": outside,
-                "unavailable": {"visits": "PostHog 서버 조회 미연결"}}
+                "visits": visits}
     except HTTPException:
         raise
     except psycopg.Error:

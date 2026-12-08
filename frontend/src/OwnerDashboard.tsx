@@ -12,6 +12,18 @@ function DataBox({ title, value, hint }: { title: string; value: React.ReactNode
   return <section className="od-card"><div className="od-card-title">{title}</div><strong>{value}</strong>{hint && <small>{hint}</small>}</section>;
 }
 
+function VisitPanel({ visits }: { visits: any }) {
+  const max = Math.max(1, ...visits.daily.map((d: any) => Number(d.visitors)));
+  return <section className="od-panel"><h2>날짜별 방문자</h2>
+    {visits.daily.length ? <div className="od-chart">{visits.daily.map((d: any) => <div key={d.day} title={`${d.day}: 방문자 ${d.visitors}명, 페이지뷰 ${d.pageviews}`}>
+      <span className="od-muted">{d.visitors}</span><div className="od-bar od-bar-visit" style={{ height: `${Math.max(4, Number(d.visitors) / max * 120)}px` }} /><small>{String(d.day).slice(5)}</small></div>)}</div>
+      : <p className="od-muted">이 기간에 기록된 방문이 없습니다.</p>}
+    {visits.top_pages.length > 0 && <><h3>많이 본 페이지</h3><div className="od-list">{visits.top_pages.map((p: any) =>
+      <div className="od-row od-row-static" key={p.page}><code>{p.page}</code><span>{p.views}회</span></div>)}</div></>}
+    <p className="od-muted">PostHog 집계(5분 캐시). 같은 사람이라도 기기·브라우저가 다르면 따로 셉니다. 운영자 본인의 방문도 포함됩니다.</p>
+  </section>;
+}
+
 function Change({ now, before }: { now: number; before: number }) {
   const d = Number(now) - Number(before);
   return <span className={`od-change ${d > 0 ? 'up' : d < 0 ? 'down' : ''}`}>{d > 0 ? `▲ ${d}` : d < 0 ? `▼ ${-d}` : '—'}</span>;
@@ -155,8 +167,11 @@ export default function OwnerDashboard() {
         <DataBox title="완료 실행 처리 시간" value={`중앙값 ${summary.latency.p50_ms == null ? '미수집' : `${Math.round(summary.latency.p50_ms)} ms`}`} hint={`상위 95% ${summary.latency.p95_ms == null ? '미수집' : `${Math.round(summary.latency.p95_ms)} ms`} · 표본 ${summary.latency.sample_count}건`} />
         <DataBox title="답변 평가" value={`긍정 ${summary.feedback.positive} · 부정 ${summary.feedback.negative}`} hint={`검토 대기 ${summary.feedback.pending} · 평가 전체 ${summary.feedback.total}건 (비율 대신 건수)`} />
         <DataBox title="일반 의견" value={`${summary.general_feedback.total}건`} hint="선택한 기간 내 접수된 의견" />
-        <DataBox title="방문 통계" value="연결되지 않음" hint={summary.unavailable?.visits ?? 'PostHog 서버 조회 미연결'} />
+        {summary.visits?.status === 'ok'
+          ? <DataBox title="방문자" value={`${summary.visits.visitors}명`} hint={`페이지뷰 ${summary.visits.pageviews} · 질문 전송 ${summary.visits.questions} · 엑셀 다운로드 ${summary.visits.downloads} (PostHog, 브라우저 기준)`} />
+          : <DataBox title="방문 통계" value={summary.visits?.status === 'error' ? '조회 실패' : '연결되지 않음'} hint={summary.visits?.message ?? 'PostHog 서버 조회 미연결'} />}
       </div>
+      {summary.visits?.status === 'ok' && <VisitPanel visits={summary.visits} />}
       <section className="od-panel"><h2>날짜별 실행</h2>{summary.trend.length ? <div className="od-chart">{summary.trend.map((d: any) => <div key={String(d.day)} title={`${d.day}: 전체 ${d.total}, 완료 ${d.completed}, 실패 ${d.failed}`}><div className="od-bar" style={{ height: `${Math.max(4, Number(d.total) / trendMax * 130)}px` }} /><small>{String(d.day).slice(5)}</small></div>)}</div> : <p className="od-muted">표시할 실행 기록이 없습니다.</p>}</section>
       <section className="od-panel"><h2>최근 실패</h2>{summary.recent_failures.length ? <div className="od-list">{summary.recent_failures.map((r: any) => <button className="od-row" key={r.id} onClick={() => openItem('run', r.id)}><span>{localDate(r.started_at)}</span><span>{r.agent_mode}</span><code>{r.id}</code><span>{labels[r.status] ?? r.status} · 로그 {r.capture_status === 'complete' ? '완전' : '부분'}</span></button>)}</div> : <p className="od-muted">이 기간에 기록된 실패가 없습니다.</p>}</section>
     </>}
