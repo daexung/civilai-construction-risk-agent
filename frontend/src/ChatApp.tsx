@@ -38,6 +38,9 @@ const HISTORY_KEY = 'poomsemi-chat-history-v1';
 const TAB_HISTORY_KEY = 'poomsemi-chat-tab-v1';
 const EMPTY_TURNS: ChatTurn[] = [];
 const emptyStore = (): ConversationStore => ({ activeId: null, conversations: [] });
+/** 대화 목록 복원이 실패하면 이 간격(ms)으로 다시 시도한다. 시간 초과는 다시 시도하지 않는다. */
+export const HISTORY_RETRY_DELAYS_MS = [1000, 3000];
+
 function withTimeout<T>(request: Promise<T>, timeoutMs = 20000): Promise<T> {
   let timer: ReturnType<typeof globalThis.setTimeout>;
   const timeout = new Promise<T>((_, reject) => {
@@ -108,7 +111,8 @@ export default function App() {
   storeRef.current = store;
   const accountRef = useRef<string | null>(null);
   const accountId = user?.id ?? null;
-  const canSendRequest = !authInitializing && !authError && !historyLoading && !historyError
+  // 지난 대화 목록을 못 불러와도 새 질문은 막지 않는다(목록 자리에 안내와 '다시 시도'만 보인다).
+  const canSendRequest = !authInitializing && !authError && !historyLoading
     && (!accountId || historyOwner === accountId);
   useEffect(() => {
     setAdminAccountId(null);
@@ -186,12 +190,19 @@ export default function App() {
     setHistoryError('');
     const selected = restored.current?.owner === userId ? restored.current.store.activeId : null;
     // Authentication is already resolved; fetch the list and selected transcript together.
-    Promise.allSettled([withTimeout(listConversations()), selected ? withTimeout(readConversation(selected)) : Promise.resolve(null)]).then(([listResult, transcriptResult]) => {
-      if (!active || accountRef.current !== userId) return;
+    const load = () => Promise.allSettled([withTimeout(listConversations()), selected ? withTimeout(readConversation(selected)) : Promise.resolve(null)]).then(([listResult, transcriptResult]) => {
       if (listResult.status === 'rejected') throw listResult.reason;
       if (selected && transcriptResult.status === 'rejected' && transcriptResult.reason?.message !== 'NOT_FOUND') throw transcriptResult.reason;
-      const rows = listResult.value;
-      const restoredTurns = transcriptResult.status === 'fulfilled' ? transcriptResult.value : null;
+      return { rows: listResult.value, restoredTurns: transcriptResult.status === 'fulfilled' ? transcriptResult.value : null };
+    });
+    // A brief database hiccup should pass unnoticed: retry a couple of times before showing the error.
+    const attempt = (tries: number): ReturnType<typeof load> => load().catch(error => {
+      const delay = HISTORY_RETRY_DELAYS_MS[tries];
+      if (!active || delay === undefined || error?.message === 'RESTORE_TIMEOUT') throw error;
+      return new Promise(resolve => globalThis.setTimeout(resolve, delay)).then(() => attempt(tries + 1));
+    });
+    attempt(0).then(({ rows, restoredTurns }) => {
+      if (!active || accountRef.current !== userId) return;
       const selectedRow = restoredTurns ? rows.find(row => row.id === selected) : undefined;
       restored.current = null;
       setStore(prev => ({ activeId: prev.activeId ?? selectedRow?.id ?? null,
@@ -199,7 +210,7 @@ export default function App() {
           ...rows.filter(row => !prev.conversations.some(chat => chat.id === row.id))
             .map(row => ({ ...row, threadId: row.id, saved: true, loaded: row.id === selectedRow?.id,
               turns: row.id === selectedRow?.id ? restoredTurns ?? [] : [] }))] }));
-    }).catch(() => { if (active) setHistoryError('저장된 대화를 불러오지 못했습니다. 다시 시도해 주세요.'); })
+    }).catch(() => { if (active) setHistoryError('지난 대화를 불러오지 못했어요. 새 질문은 바로 할 수 있어요.'); })
       .finally(() => { if (active) { setHistoryLoading(false); setHistoryOwner(userId); } });
     return () => { active = false; setHistoryLoading(false); };
   }, [accountId, historyRetry]);

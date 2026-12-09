@@ -954,7 +954,7 @@ export default function ChatArea(props: Props) {
   }, [openSource]);
 
   const navigationBlocked = !!(props.loading || props.authInitializing || props.authError
-    || props.historyLoading || props.historyError);
+    || props.historyLoading);
   const startupStatus = props.authInitializing ? <div className="chat-startup-status" role="status">로그인 상태를 확인하고 있어요</div>
     : props.authError ? <div className="chat-startup-status is-error" role="alert"><span>{props.authError}</span>
       <button type="button" onClick={props.onRetryAuth}>다시 시도</button></div>
