@@ -22,3 +22,4 @@
 .od-today table { width:100%; border-collapse:collapse; margin:6px 0 8px; }.od-today th { text-align:left; font-weight:500; color:#4b544e; width:110px; padding:7px 0; }
 .od-today td { padding:7px 0; border-top:1px solid #f0f2f0; }.od-today th { border-top:1px solid #f0f2f0; }.od-today td b { font-size:17px; }.od-today td small { color:#727a75; }
 .od-change { color:#727a75; font-size:13px; }.od-change.up { color:#2e7d32; }.od-change.down { color:#c0392b; }
+.od-bar-visit { background:#3f7fbf; }.od-row-static { cursor:default; grid-template-columns:1fr auto; }

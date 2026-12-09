@@ -186,3 +186,7 @@
 .chat-account:hover { background: #f4f4f5; }
 .chat-account-avatar { background: linear-gradient(135deg, var(--brand-primary), var(--brand-strong)); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .chat-nav > button:first-child { transition: none; } }
+/* 사이드바 안 로그인·대화 복원 안내: 메뉴 버튼 스타일(width 100%)이 '다시 시도'에 번지지 않게 한다. */
+.chat-nav .chat-startup-status { flex-wrap: wrap; align-items: flex-start; }
+.chat-nav .chat-startup-status > span { flex: 1 1 100%; min-width: 0; }
+.chat-nav .chat-startup-status button { width: auto; padding: 4px 10px; border: 1px solid currentColor; border-radius: 7px; color: inherit; font-size: 12px; }

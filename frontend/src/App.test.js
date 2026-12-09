@@ -5,6 +5,7 @@ import App from './App';
 import { sendChat, listConversations, readConversation, deleteConversation, renameConversation, importGuestConversation, getUsage, UsageError } from './api';
 import { loginWithGoogle } from './auth';
 import { adminApi } from './adminApi';
+import { HISTORY_RETRY_DELAYS_MS } from './ChatApp';
 jest.mock('./adminApi', () => ({ adminApi: { access: jest.fn() } }));
 
 jest.mock('./api', () => ({ sendChat: jest.fn(), downloadEstimate: jest.fn(), listConversations: jest.fn(), readConversation: jest.fn(), deleteConversation: jest.fn(), renameConversation: jest.fn(), importGuestConversation: jest.fn(), getUsage: jest.fn(), UsageError: class extends Error { constructor(message, usage) { super(message); this.usage = usage; } } }));
@@ -339,21 +340,43 @@ test('chat shell stays visible while auth and saved history restore without send
   expect(sendChat).not.toHaveBeenCalled();
 });
 
-test('saved history failure offers retry and does not leave the chat input waiting', async () => {
+test('a brief history failure is retried automatically without showing an error', async () => {
   act(() => root.unmount());
+  HISTORY_RETRY_DELAYS_MS.splice(0, HISTORY_RETRY_DELAYS_MS.length, 0, 0);
   mockAuthClient = { auth: {
     getSession: jest.fn().mockResolvedValue({ data: { session: { user: { id: 'A' } } } }),
     onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })),
   } };
-  listConversations.mockRejectedValueOnce(new Error('NETWORK_ERROR')).mockResolvedValueOnce([]);
+  listConversations.mockRejectedValueOnce(new Error('NETWORK_ERROR')).mockResolvedValueOnce([{ id: 'saved-id', title: '이전 견적' }]);
   root = createRoot(container);
   await act(async () => root.render(<App />));
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+  expect(listConversations).toHaveBeenCalledTimes(2);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.textContent).toContain('이전 견적');
+  expect(container.querySelector('textarea').disabled).toBe(false);
+});
+
+test('saved history failure offers retry but still lets the user ask a new question', async () => {
+  act(() => root.unmount());
+  HISTORY_RETRY_DELAYS_MS.splice(0, HISTORY_RETRY_DELAYS_MS.length, 0, 0);
+  mockAuthClient = { auth: {
+    getSession: jest.fn().mockResolvedValue({ data: { session: { user: { id: 'A' } } } }),
+    onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })),
+  } };
+  listConversations.mockRejectedValueOnce(new Error('NETWORK_ERROR')).mockRejectedValueOnce(new Error('NETWORK_ERROR'))
+    .mockRejectedValueOnce(new Error('NETWORK_ERROR')).mockResolvedValueOnce([]);
+  root = createRoot(container);
+  await act(async () => root.render(<App />));
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+  expect(listConversations).toHaveBeenCalledTimes(3);
   expect(container.querySelector('.welcome-header')).not.toBeNull();
-  expect(container.querySelector('[role="alert"]').textContent).toContain('저장된 대화를 불러오지 못했습니다');
-  expect(container.querySelector('textarea').disabled).toBe(true);
+  expect(container.querySelector('[role="alert"]').textContent).toContain('지난 대화를 불러오지 못했어요');
+  expect(container.querySelector('textarea').disabled).toBe(false);
+  expect(container.querySelector('.chat-nav > button').disabled).toBe(false);
   await act(async () => Simulate.click(container.querySelector('.chat-startup-status button')));
   await act(async () => {});
-  expect(listConversations).toHaveBeenCalledTimes(2);
+  expect(listConversations).toHaveBeenCalledTimes(4);
   expect(container.querySelector('[role="alert"]')).toBeNull();
   expect(container.querySelector('textarea').disabled).toBe(false);
 });
@@ -367,15 +390,18 @@ test('failed transcript restore keeps the selected conversation available to ret
     onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })),
   } };
   listConversations.mockResolvedValue([{ id: 'saved-id', title: '이전 견적' }]);
-  readConversation.mockRejectedValueOnce(new Error('NETWORK_ERROR'))
+  HISTORY_RETRY_DELAYS_MS.splice(0, HISTORY_RETRY_DELAYS_MS.length, 0, 0);
+  readConversation.mockRejectedValueOnce(new Error('NETWORK_ERROR')).mockRejectedValueOnce(new Error('NETWORK_ERROR'))
+    .mockRejectedValueOnce(new Error('NETWORK_ERROR'))
     .mockResolvedValueOnce([{ id: 'a1', role: 'assistant', response: response('saved-id', '복원된 답변') }]);
   root = createRoot(container);
   await act(async () => root.render(<App />));
-  expect(container.querySelector('[role="alert"]').textContent).toContain('저장된 대화를 불러오지 못했습니다');
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+  expect(container.querySelector('[role="alert"]').textContent).toContain('지난 대화를 불러오지 못했어요');
   expect(readConversation).toHaveBeenCalledWith('saved-id');
   await act(async () => Simulate.click(container.querySelector('.chat-startup-status button')));
   await act(async () => {});
-  expect(readConversation).toHaveBeenCalledTimes(2);
+  expect(readConversation).toHaveBeenCalledTimes(4);
   expect(container.querySelector('[role="alert"]')).toBeNull();
   expect(container.querySelector('.messages').textContent).toContain('복원된 답변');
 });
