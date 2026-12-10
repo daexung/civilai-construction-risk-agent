@@ -8,6 +8,7 @@ import { downloadEstimate } from '../api';
 import { EXAMPLE_QUESTIONS } from '../examples';
 import { showToast } from '../toast';
 import { BillTable, ConditionsBar, RateTable, StatementTable } from './StatementView';
+import EstimateSummary from './EstimateSummary';
 import './ChatArea.css';
 import './ChatWorkspace.css';
 import ChatHistoryItem from './ChatHistoryItem';
@@ -588,34 +589,10 @@ function AssistantCard({
   ratingUserId?: string;
   onRatingSaved?: Props['onRatingSaved'];
 }) {
-  return (
-    <div className={`assistant-card status-${response.status.toLowerCase()}`}>
-      <WarningBanner warnings={response.search.warnings} raw={response.search.raw_warnings} />
-      <div className="assistant-card-header">
-        <AssistantTiming response={response} elapsedMs={elapsedMs} />
-      </div>
-      {response.knowledge ? (<KnowledgeAnswer result={response.knowledge} />) : response.status === 'ANSWERED' && response.qa ? (
-        <div className="qa-card">
-          <MarkdownAnswer>{`**${response.qa.conclusion}**${response.qa.explanation ? `\n\n${response.qa.explanation}` : ''}`}</MarkdownAnswer>
-          {response.qa.comparisons.length > 0 && <ul>{response.qa.comparisons.map((item, i) =>
-            <li className="md-li" key={i}><strong>{item.section}:</strong>
-              {(response.answer_source === 'template' || response.qa!.not_found_kind === 'section_found_value_missing') && item.citation_ids ?
-                <CitationList citations={response.qa!.citations.filter(c => item.citation_ids!.includes(c.chunk_id))} /> :
-                <span>{item.summary}</span>}
-            </li>)}</ul>}
-          {response.answer_source !== 'template' && response.qa.not_found_kind !== 'section_found_value_missing' && response.qa.citations.length > 0 && <div>
-            <CitationList citations={response.qa.citations} /></div>}
-        </div>
-      ) : response.answer ? (
-        <div className="assistant-answer">
-          <div className="assistant-text"><MarkdownAnswer>{response.answer}</MarkdownAnswer></div>
-        </div>
-      ) : (
-        <div className="assistant-text"><MarkdownAnswer>{response.message}</MarkdownAnswer></div>
-      )}
-
-      {response.status === 'EVIDENCE_ONLY' && <EvidenceList items={response.evidence} />}
-
+  // 금액이 나온 견적은 요약 카드를 먼저 보이고, 범위 안내·표·근거는 '자세히 보기' 안에 접어 둔다.
+  const summarized = ['OK', 'PARTIAL'].includes(response.status)
+    && response.tables.statement_rows.some(row => row.name === '도급액' && row.amount != null);
+  const detailsTop = <>
       <EstimateGuidance response={response} />
 
       {!!response.multi_trade_items?.length && <section className="multi-trade-items" aria-label="항목별 견적">
@@ -652,6 +629,50 @@ function AssistantCard({
 
       {!response.multi_trade_items?.length && response.applicability_scope && <ApplicabilityScopeCard scope={response.applicability_scope} />}
 
+  </>;
+  const detailsBottom = <>
+      {['OK', 'PARTIAL'].includes(response.status) && response.tables.statement_rows.length > 0 && !response.result && (
+        <EstimateTabs resetToken={response} tabs={[
+          { id: 'statement', label: '원가계산서', content: <StatementTable rows={response.tables.statement_rows} notes={response.statement?.basis_notes ?? []} /> },
+        ]} />
+      )}
+
+      {['COMPUTED', 'OK', 'PARTIAL'].includes(response.status) && response.result && (
+        <ComputedCard work={response.work} inputs={response.inputs} result={response.result as ComputedResult}
+          priced={response.priced} tables={response.tables} response={response} />
+      )}
+
+  </>;
+  return (
+    <div className={`assistant-card status-${response.status.toLowerCase()}`}>
+      <WarningBanner warnings={response.search.warnings} raw={response.search.raw_warnings} />
+      <div className="assistant-card-header">
+        <AssistantTiming response={response} elapsedMs={elapsedMs} />
+      </div>
+      {response.knowledge ? (<KnowledgeAnswer result={response.knowledge} />) : response.status === 'ANSWERED' && response.qa ? (
+        <div className="qa-card">
+          <MarkdownAnswer>{`**${response.qa.conclusion}**${response.qa.explanation ? `\n\n${response.qa.explanation}` : ''}`}</MarkdownAnswer>
+          {response.qa.comparisons.length > 0 && <ul>{response.qa.comparisons.map((item, i) =>
+            <li className="md-li" key={i}><strong>{item.section}:</strong>
+              {(response.answer_source === 'template' || response.qa!.not_found_kind === 'section_found_value_missing') && item.citation_ids ?
+                <CitationList citations={response.qa!.citations.filter(c => item.citation_ids!.includes(c.chunk_id))} /> :
+                <span>{item.summary}</span>}
+            </li>)}</ul>}
+          {response.answer_source !== 'template' && response.qa.not_found_kind !== 'section_found_value_missing' && response.qa.citations.length > 0 && <div>
+            <CitationList citations={response.qa.citations} /></div>}
+        </div>
+      ) : response.answer ? (
+        <div className="assistant-answer">
+          <div className="assistant-text"><MarkdownAnswer>{response.answer}</MarkdownAnswer></div>
+        </div>
+      ) : (
+        <div className="assistant-text"><MarkdownAnswer>{response.message}</MarkdownAnswer></div>
+      )}
+
+      {response.status === 'EVIDENCE_ONLY' && <EvidenceList items={response.evidence} />}
+
+      {!summarized && detailsTop}
+
       {response.status === 'MISSING_INFO' && (
         <div className="question-list">
           {(response.questions_remaining ?? 0) >= 2 && (
@@ -684,21 +705,19 @@ function AssistantCard({
         </div>
       )}
 
+      {summarized && <EstimateSummary response={response} />}
+
       {['OK', 'PARTIAL'].includes(response.status) && response.tables.statement_rows.length > 0 && (
-        <>
-          <ConditionsBar key={JSON.stringify(response.conditions)}
-            conditions={response.conditions} disabled={!interactive || loading}
-            onApply={onChangeConditions} />
-          {!response.result && <EstimateTabs resetToken={response} tabs={[
-            { id: 'statement', label: '원가계산서', content: <StatementTable rows={response.tables.statement_rows} notes={response.statement?.basis_notes ?? []} /> },
-          ]} />}
-        </>
+        <ConditionsBar key={JSON.stringify(response.conditions)}
+          conditions={response.conditions} disabled={!interactive || loading}
+          onApply={onChangeConditions} />
       )}
 
-      {['COMPUTED', 'OK', 'PARTIAL'].includes(response.status) && response.result && (
-        <ComputedCard work={response.work} inputs={response.inputs} result={response.result as ComputedResult}
-          priced={response.priced} tables={response.tables} response={response} />
-      )}
+      {summarized ? <details className="estimate-details">
+        <summary>계산 내역 자세히 보기<span>원가계산서 · 일위대가 · 산출근거 · 품셈 원문</span></summary>
+        {detailsTop}
+        {detailsBottom}
+      </details> : detailsBottom}
 
       {response.status === 'BLOCKED' && response.result && (
         <BlockedCard result={response.result as BlockedResult} />
