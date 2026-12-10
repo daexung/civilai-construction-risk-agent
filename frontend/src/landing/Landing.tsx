@@ -68,13 +68,13 @@ export default function Landing({ onStart, onExample }: Props) {
     <main id="landing-main">
       <section className="lp-container lp-hero" aria-labelledby="landing-title">
         <h1 id="landing-title">공사비 견적,<br />쉽고 간편하게.</h1>
-        <p className="lp-hero-description">필요한 공사를 설명해 주세요. 견적부터 품셈 근거까지 한 번에 확인할 수 있습니다.</p>
+        <p className="lp-hero-description">2026 건설공사 표준품셈으로 공사비를 계산해 드려요. 필요한 공사를 한 줄로 설명하면 일위대가·원가계산서와 품셈 근거, 엑셀 견적서까지 한 번에 확인할 수 있습니다.</p>
         <RotatingQuestion onExample={onExample} />
         <div className="lp-actions">
           <a className="lp-button" href="#demo">견적 예시 보기</a>
           <a className="lp-text-link" href="#features">어떤 기능이 있나요? <span aria-hidden="true">→</span></a>
         </div>
-        <div id="demo" ref={demoRef} className={`lp-demo lp-report lp-demo-${phase}`}>
+        <div id="demo" ref={demoRef} data-nosnippet="" className={`lp-demo lp-report lp-demo-${phase}`}>
           <div className="lp-report-toolbar">
             <span>건셈 · 견적 예시</span>
             <span className="lp-demo-status" aria-live="polite">
