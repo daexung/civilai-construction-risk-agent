@@ -1055,15 +1055,13 @@ def main() -> int:
         # stop before creating a session or selecting either value.
         with patch.dict(os.environ, {"AGENT_LLM": "off"}):
             two = post({"message": "거푸집 100㎡ 200㎡ 비용"})
-        two_state = stored(two["thread_id"])
-        two_scope = next(q for q in two_state["pending"] if q["field"].startswith("scope::"))
-        two_chosen = post({"thread_id": two["thread_id"],
-                           "answers": {two_scope["field"]: "계산에 포함"},
-                           "refs": {two_scope["field"]: two_scope["ref"]}})
+        from backend.agent.estimate import scope as scope_mod
+        # 작업이 하나뿐이면 범위 카드 없이 같은 턴에서 '계산에 포함'으로 진행한다.
+        two_chosen = two
         checks.append(("D28b 같은 공종의 같은 단위 수량이 여러 개면 임의 선택하지 않고 미산정으로 유지",
                        two_chosen["status"] == "ANSWERED" and stored(two["thread_id"]).get("session") is None
                        and "한 작업에 같은 단위의 수량이 둘 이상 있습니다" in two_chosen["answer"]
-                       and len([c for c in (two_state.get("scope_analysis") or {}).get("conditions", [])
+                       and len([c for c in scope_mod.analyze_request("거푸집 100㎡ 200㎡ 비용").get("conditions", [])
                                 if c.get("kind") == "quantity"]) == 2))
 
         # 29. 비용으로 시작한 요청은 LLM이 compute_labor만 골라도 비용 흐름을 이어 간다(가격 질문 → 견적).

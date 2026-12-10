@@ -1086,6 +1086,17 @@ def _run_turn(state: DialogueState, request: dict, generate=None, clock=time.mon
             v2_plan = _v2_plan(message_for_scope)
             analysis = {} if v2_plan else scope.analyze_request(message_for_scope)
             questions = [] if v2_plan else _scope_questions(analysis, working.get("pending_revision", 0) + 1)
+            if len(questions) == 1 and questions[0]["choices"] == ["계산에 포함", "작업에서 제외"]:
+                # 물을 작업이 하나뿐이고 포함/제외만 고르는 질문이면 답은 늘 '계산에 포함'이다. 카드를 띄우지 않고 같은 턴에서 그 답으로 진행한다
+                # (이용 횟수도 한 번만 쓴다). 둘 이상일 때만 작업별로 묻는다.
+                only = questions[0]
+                working["scope_analysis"], working["scope_source"] = analysis, message_for_scope
+                working["pending"] = questions
+                working["route"] = "estimate"
+                return _run_turn(working, {**{k: v for k, v in request.items() if k != "message"},
+                                           "answers": {only["field"]: "계산에 포함"},
+                                           "refs": {only["field"]: only["ref"]}, "_shared_budget": budget},
+                                 generate, clock)
             if questions:
                 working["scope_analysis"], working["scope_source"] = analysis, message_for_scope
                 working["pending"] = questions
@@ -1548,7 +1559,17 @@ def _run_multi_turn(working: DialogueState, request: dict, generate, clock, budg
         # 고정 진행 문구를 answer로 내보내면 화면이 그 문구를 항상 우선해 사유를 가린다.
         answer_text = ""
     else:
-        answer_text = "작업별 진행 상태를 갱신했어요. 확인이 필요한 항목은 아래 카드에서 답하고, 남은 작업은 계속 진행을 눌러 주세요."
+        # 실제로 남은 것만 말한다: 답할 카드, 이어서 할 작업, 아니면 계산 완료.
+        has_continue = any(q["field"].endswith("::continue") for q in working["pending"])
+        has_question = any(not q["field"].endswith("::continue") for q in working["pending"])
+        if has_question and has_continue:
+            answer_text = "아래 질문에 답해 주시고, 남은 작업은 '계속 진행'을 눌러 주세요."
+        elif has_question:
+            answer_text = "계산하려면 아래 내용을 확인해 주세요."
+        elif has_continue:
+            answer_text = "남은 작업은 '계속 진행'을 누르면 이어서 계산해요."
+        else:
+            answer_text = "계산을 마쳤어요. 금액과 빠진 항목을 확인해 주세요."
         if stale_fields:
             answer_text = "오래되었거나 다른 작업의 질문 답은 반영하지 않았어요. " + answer_text
     working["turn"] = {"answer": answer_text,
