@@ -42,6 +42,11 @@ interface Props { onStart: () => void; onExample: (question: string) => void; }
 export default function Landing({ onStart, onExample }: Props) {
   const demoRef = useRef<HTMLDivElement>(null);
   const { time, replay, canReplay } = useDemoTimeline(demoRef);
+  // 첫 화면을 보는 동안 잠들어 있던 서버를 미리 깨운다. 채팅으로 넘어갈 때 기다림이 줄어든다.
+  useEffect(() => {
+    if (typeof fetch !== 'function') return;
+    fetch(`${process.env.REACT_APP_API_URL ?? ''}/api/ready`, { cache: 'no-store' }).catch(() => {});
+  }, []);
   const phase = demoPhase(time);
   const typed = typedLength(time, demo.question.length);
   const statusLabel = demo.response.status === 'PARTIAL' ? '부분 금액 계산' : '금액 계산 완료';
