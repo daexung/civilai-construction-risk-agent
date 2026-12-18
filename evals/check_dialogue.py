@@ -26,7 +26,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 
 import backend.api.main as api_main  # noqa: E402
-from backend.agent.estimate import dialogue, reply_check, tools  # noqa: E402
+from backend.agent.estimate import dialogue, multi_turn, reply_check, tools, turn_base, words  # noqa: E402
 from backend.agent.nodes.compute import CALCULATORS  # noqa: E402
 from backend.agent.rules.specs import load_specs  # noqa: E402
 from backend.agent.tools.llm import client  # noqa: E402
@@ -70,7 +70,7 @@ class ScriptedLLM:
 
     def __call__(self, prompt, system, response_schema=None, **kwargs):
         data = json.loads(prompt)
-        if response_schema is dialogue.REPLY_SCHEMA:
+        if response_schema is turn_base.REPLY_SCHEMA:
             self.calls.append("reply")
             if self.reply_raise:
                 raise client.LLMUnavailable("scripted reply failure", attempts=1)
@@ -201,7 +201,7 @@ def check_free_card_answers(checks: list) -> None:
         # 실제 현재 scope ref여도 새 견적 시작은 유료이며 횟수는 0으로 초기화한다.
         scope_state = dialogue.load(api_main.DIALOGUE, recovered["thread_id"])
         scope_state["pending_revision"] += 1
-        question = dialogue._confirm_scope(scope_state, "콘크리트 타설 2세제곱미터 품셈")["missing"][0]
+        question = words._confirm_scope(scope_state, "콘크리트 타설 2세제곱미터 품셈")["missing"][0]
         question["ref"] = dialogue._ref(question, scope_state["pending_revision"])
         scope_state["pending"] = [question]
         api_main.DIALOGUE.update_state(dialogue.config(recovered["thread_id"]), scope_state)
@@ -330,7 +330,7 @@ def check_one_question(checks: list) -> None:
             if mode == "llm":
                 prompts = [(json.loads(call.args[0]), call.kwargs.get("response_schema")) for call in generate.call_args_list]
                 agent = [data for data,schema in prompts if schema is dialogue.ACTION_SCHEMA]
-                reply = [data for data,schema in prompts if schema is dialogue.REPLY_SCHEMA]
+                reply = [data for data,schema in prompts if schema is turn_base.REPLY_SCHEMA]
                 checks.append(("O4 LLM 행동 입력은 전체 pending 6개, 답변 입력만 첫 질문 1개",
                                len(agent[0]["session"]["pending_questions"]) == 6
                                and reply[-1]["pending_questions"] == [saved["pending"][0]["ask"]]))
@@ -924,7 +924,7 @@ def main() -> int:
         vague_thread = labor_done(); vague_before = kept(vague_thread)
         with patch.dict(os.environ, {"AGENT_LLM": "off"}):
             vague = post({"thread_id": vague_thread, "message": "콘크리트 거푸집 비용 알려줘"})
-            stay = answer(vague, {"scope": dialogue.SCOPE_CURRENT})
+            stay = answer(vague, {"scope": turn_base.SCOPE_CURRENT})
         vague_new = labor_done()
         with patch.dict(os.environ, {"AGENT_LLM": "off"}):
             asked_new = post({"thread_id": vague_new, "message": "콘크리트 거푸집 비용 알려줘"})
@@ -1194,14 +1194,14 @@ def main() -> int:
     from backend.agent.estimate import dialogue as estimate_dialogue, scope as estimate_scope
     whole = "건축 품셈 5-2-3 천장 석고판 설치(나사고정) 기준으로 견적 내줘. 물량: 천장 바탕용 1겹 100㎡"
     asks = estimate_dialogue._scope_questions(estimate_scope.analyze_request(whole), 1)
-    spec_id = next(key for key, spec in estimate_dialogue.load_specs().items()
+    spec_id = next(key for key, spec in load_specs().items()
                    if spec["division"] == "건축" and spec["section_no"] == "5-2-3")
-    label = estimate_dialogue._item_label({"request_text": whole, "selected_spec_id": spec_id})
+    label = multi_turn._item_label({"request_text": whole, "selected_spec_id": spec_id})
     checks.append(("D14 문장 전체 미확정 구절: 문장을 되풀이하지 않고 포함·제외만, 계속 카드는 품셈 이름",
                    len(asks) == 1 and whole not in asks[0]["ask"] and asks[0]["choices"] == ["계산에 포함", "작업에서 제외"]
                    and label.startswith("건축 5-2-3 ") and whole not in label
-                   and estimate_dialogue._item_label({"request_text": whole}, {"original_request": whole}) == "요청하신 작업"
-                   and estimate_dialogue._item_label({"request_text": "벽체 도배 50㎡"}, {"original_request": whole}) == "벽체 도배 50㎡"))
+                   and multi_turn._item_label({"request_text": whole}, {"original_request": whole}) == "요청하신 작업"
+                   and multi_turn._item_label({"request_text": "벽체 도배 50㎡"}, {"original_request": whole}) == "벽체 도배 50㎡"))
 
     # 15. 분석이 표준 이름으로 인식한 작업(페인트→도장)도 범위 확인을 통과해 계산 계획이 된다.
     paint = "건축 품셈 11-2-2 수성페인트 롤러칠 기준으로 견적 내줘. 물량: 벽 1회 100㎡"

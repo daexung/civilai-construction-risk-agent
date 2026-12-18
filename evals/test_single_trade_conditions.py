@@ -12,7 +12,7 @@ os.environ['KNOWLEDGE_RETRIEVAL'] = 'legacy'
 from backend.agent.rules.specs import load_specs
 from backend.agent.nodes.fill import extract_inputs
 from backend.agent.tools.calc.per_unit import per_unit
-from backend.agent.estimate import tools, dialogue
+from backend.agent.estimate import tools, dialogue, turn_tools
 from backend.agent.nodes.select import decide
 from backend.agent.rules.specs import specs_by_section
 
@@ -170,10 +170,10 @@ class SingleTradeConditions(unittest.TestCase):
         for zero in (0, '0'):
             r = answer(s, is_exterior=True, floor_count=zero)
             self.assertFalse(r['rejected'])
-            dialogue._trace_selected_conditions({'session': s})
+            turn_tools._trace_selected_conditions({'session': s})
             # 실제 질문/조건 재구성 경로도 거친다.
             tools.compute_labor(s)
-            dialogue._trace_selected_conditions({'session': s})
+            turn_tools._trace_selected_conditions({'session': s})
         bad = answer(s, floor_count='-1')
         self.assertIn('0 이상의 정수', bad['rejected']['floor_count'])
         self.assertNotIn('0 / 이', bad['rejected']['floor_count'])

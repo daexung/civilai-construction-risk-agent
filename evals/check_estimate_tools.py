@@ -17,7 +17,7 @@ os.environ.setdefault("AGENT_LLM", "off")
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from backend.agent.estimate import dialogue, tools  # noqa: E402
+from backend.agent.estimate import tools, words  # noqa: E402
 from backend.agent.nodes.fill import _norm, _quantity, extract_inputs  # noqa: E402
 from backend.agent.nodes.compute import CALCULATORS  # noqa: E402
 from backend.agent.rules.conditions import price_fields  # noqa: E402
@@ -217,7 +217,7 @@ def check_per_unit_without_quantity(checks):
     checks.append(("U5 실제 물량 의존 명세는 물량 질문 유지", result["status"] == "needs_input" and quantity in fields_of(result)))
     pump = spec_of("6-1-4")
     session = started("콘크리트 타설 1m 품 알려줘")
-    tools.set_conditions(session, "콘크리트 타설 1m 품 알려줘", quantity=dialogue._rule_quantity("1m"))
+    tools.set_conditions(session, "콘크리트 타설 1m 품 알려줘", quantity=words._rule_quantity("1m"))
     tools.set_conditions(session, "", work="6-1-4", source="answer")
     mismatch = tools.compute_labor(session, allow_per_unit=True)
     checks.append(("U12 품 목표도 단위 불일치 물량을 맨 앞에 질문", mismatch["missing"][0]["field"] == "volume"
@@ -245,31 +245,31 @@ def main() -> int:
         ("1세제곱미터", "1", "m3"), ("1루베", "1", "m3"), ("1m²", "1", "m2"),
         ("5M3", "5", "m3"), ("펌프차 32m 붐", "32", "m"), ("높이 1m", "1", "m"),
     ]:
-        quantity = dialogue._rule_quantity(query)
+        quantity = words._rule_quantity(query)
         checks.append((f"U0 {query} → {value} {unit}",
                        tools._quantities(query) == {(Fraction(value), unit)}
                        and quantity is not None and quantity["value"] == value
                        and tools.unit_key(quantity["unit"]) == unit
                        and _quantity(_norm(query), unit) == (value, None)))
     checks.append(("U0 15cm는 물량이 아닌 기존 15㎝ 슬럼프 조건",
-                   tools._quantities("15cm") == set() and dialogue._rule_quantity("15cm") is None
+                   tools._quantities("15cm") == set() and words._rule_quantity("15cm") is None
                    and extract_inputs("15cm", pump) == ({"slump_band": "15㎝"}, {})))
     checks.append(("U0 NFKC·소문자·공백 정규화 후 ^ 보존", _norm("1 M^3") == "1m^3"))
     checks.append(("U0 지수 표기의 m 부분만 길이로 읽지 않음",
                    _quantity(_norm("1m^3"), "m") == (None, None)
                    and tools._quantities("1m^4") == set()))
     checks.append(("U0 단위당 기준은 변경 물량에서 제외",
-                   dialogue._rule_quantity("1m^3당", per_unit=False) is None))
+                   words._rule_quantity("1m^3당", per_unit=False) is None))
     query = "콘크리트 타설 1m^3일 때 품 알려줘"
     unit_session = started(query)
-    kept = tools.set_conditions(unit_session, query, quantity=dialogue._rule_quantity(query))
+    kept = tools.set_conditions(unit_session, query, quantity=words._rule_quantity(query))
     tools.set_conditions(unit_session, "", work="6-1-4", source="answer")
     labor = tools.compute_labor(unit_session)
     checks.append(("U0 펌프차 선택 후 물량 1㎥ 보존·단위 불일치 안내 없음",
                    not kept["rejected"] and labor["status"] == "needs_input"
                    and set(fields_of(labor)) == set(PUMP) - {"placement", "vibrator_used", "reset_status"}
                    and tools._item(unit_session)["conditions"].get("volume") == "1"
-                   and tools.unit_key(dialogue._request_quantity(unit_session, query)["unit"]) == "m3"
+                   and tools.unit_key(words._request_quantity(unit_session, query)["unit"]) == "m3"
                    and all("맞지 않아요" not in (q.get("reason") or "") for q in labor["missing"])))
 
     # 1. 조건 분류

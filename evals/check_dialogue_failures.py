@@ -26,7 +26,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import backend.api.main as api_main  # noqa: E402
 from backend.agent.tools.calc.format import approx
-from backend.agent.estimate import dialogue, reply_check, tools  # noqa: E402
+from backend.agent.estimate import dialogue, reply_check, tools, turn_base  # noqa: E402
 from backend.agent.tools.llm import client  # noqa: E402
 from evals.check_dialogue import HITS, PUMP, SECRET, ScriptedLLM  # noqa: E402
 
@@ -233,7 +233,7 @@ def main() -> int:
             patch.object(client, "_get_client", return_value=SimpleNamespace(models=SlowModels())), \
             patch.dict(os.environ, {"GEMINI_API_KEY": "offline-test-key", "LLM_PROVIDER": "studio",
                                     "LLM_MODEL": "offline-test-model"}), \
-            patch.object(dialogue, "TURN_SECONDS", 3), \
+            patch.object(turn_base, "TURN_SECONDS", 3), \
             TestClient(api_main.app, headers={"X-Guest-Session": SECRET}) as http:
         started = time.monotonic()
         slow = http.post("/api/chat", json={"message": "콘크리트 타설 1세제곱미터 품셈 알려줘"}).json()
