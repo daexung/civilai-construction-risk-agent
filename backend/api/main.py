@@ -167,6 +167,7 @@ class ChatRequest(BaseModel):
     thread_id: Optional[str] = None
     message: Optional[str] = None
     restart: bool = False
+    replace_from: Optional[int] = Field(default=None, ge=0)  # 다시 보내기: 회원 대화에서 남길 앞 메시지 수
     answers: Optional[dict] = None
     basis_date: Optional[date] = None
     conditions: Optional[dict] = None
@@ -709,6 +710,8 @@ def chat(payload: ChatRequest, request: Request, authorization: str | None = Hea
         raise HTTPException(422, "질문 또는 조건을 입력해 주세요.")
     if payload.restart and (not payload.message or payload.answers is not None or payload.conditions is not None):
         raise HTTPException(422, "다시 보내기에는 질문만 입력해 주세요.")
+    if payload.replace_from is not None and not payload.restart:
+        raise HTTPException(422, "기록 대체는 다시 보내기에서만 쓸 수 있습니다.")
     claim = None
     owner_key = ("member", user_id) if user_id else ("guest", x_guest_session)
     if payload.request_id and owner_key[1]:
@@ -1013,6 +1016,8 @@ def _member_chat(payload: ChatRequest, user_id: str, quota, claim: dict | None =
         response = _chat_response(member_payload, graph, keep_thread=True, free_card_answer=free)
         response["usage"] = used
         if response.get("status") != "ERROR":  # 실패 응답은 기록하지 않아 같은 request_id로 다시 실행할 수 있다
+            if payload.replace_from is not None:  # 성공했을 때만 옛 기록을 지워, 실패하면 원래 기록이 남는다
+                chat_storage.truncate(conn, conversation_id, payload.replace_from)
             chat_storage.append_pair(conn, conversation_id, request_id, label, response)
         return response
 

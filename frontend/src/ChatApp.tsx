@@ -306,9 +306,10 @@ export default function App() {
 
   const send = useCallback(async (
     userLabel: string,
-    body: { message?: string; answers?: Record<string, ChoiceValue>; restart?: boolean; refs?: Record<string, string> },
+    body: { message?: string; answers?: Record<string, ChoiceValue>; restart?: boolean; refs?: Record<string, string>; replace_from?: number },
     thread: string | null,
     conversationId = store.activeId ?? uuidv4(),
+    replaceTurnId?: string,
   ) => {
     if (!canSendRequest || pendingRequest.current) return;
     pendingRequest.current = true;
@@ -320,6 +321,11 @@ export default function App() {
     const saved = existingChat ? !!existingChat.saved : !!user;
     // 답을 못 받은 마지막 질문을 같은 내용으로 다시 보내면 새 턴을 만들지 않고 그 턴을 다시 시도한다.
     const last = existingChat?.turns[existingChat.turns.length - 1];
+    // 다시 보내기·편집은 그 질문 자리부터 새 질문으로 바꾼다. 회원 대화는 서버에 남길 앞 메시지 수(실패 턴 제외)를 알린다.
+    const replaceIndex = replaceTurnId ? existingChat?.turns.findIndex(turn => turn.id === replaceTurnId) ?? -1 : -1;
+    if (replaceIndex >= 0 && saved) {
+      body = { ...body, replace_from: existingChat!.turns.slice(0, replaceIndex).filter(turn => !(turn.role === 'user' && turn.failed)).length };
+    }
     const retry = last?.role === 'user' && last.failed && JSON.stringify(last.failed.body) === JSON.stringify(body) ? last : undefined;
     // 같은 서버 대화의 재시도는 같은 request_id(서버가 한 번만 실행·차감). 복구로 thread가 바뀌면 새 요청이다.
     const requestId = retry?.failed?.thread === thread ? retry.failed.requestId : uuidv4();
@@ -327,7 +333,8 @@ export default function App() {
     setStore(prev => {
       const existing = prev.conversations.find(chat => chat.id === conversationId);
       const chat: Conversation = existing
-        ? { ...existing, turns: retry ? existing.turns.map(turn => turn.id === retry.id ? userTurn : turn) : [...existing.turns, userTurn] }
+        ? { ...existing, turns: retry ? existing.turns.map(turn => turn.id === retry.id ? userTurn : turn)
+            : replaceIndex >= 0 ? [...existing.turns.slice(0, replaceIndex), userTurn] : [...existing.turns, userTurn] }
         : { id: conversationId, title: userLabel.replace(/\s+/g, ' ').trim(), threadId: null, turns: [userTurn], saved, loaded: true };
       return { activeId: conversationId, conversations: [chat, ...prev.conversations.filter(item => item.id !== conversationId)] };
     });
@@ -355,7 +362,7 @@ export default function App() {
   }, [canSendRequest, handleError, store.activeId, store.conversations, user]);
 
   const handleSendMessage = useCallback((text: string) => send(text, { message: text }, threadId), [send, threadId]);
-  const handleResendMessage = useCallback((text: string) => send(text, { message: text, restart: true }, threadId), [send, threadId]);
+  const handleResendMessage = useCallback((text: string, turnId?: string) => send(text, { message: text, restart: true }, threadId, undefined, turnId), [send, threadId]);
 
   const handleRetry = useCallback((turn: ChatTurn) => {
     if (turn.failed) send(turn.text ?? '', turn.failed.body, threadId);

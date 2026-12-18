@@ -128,6 +128,13 @@ def delete_conversation(conversation_id: str, user_id: str):
         conn.execute("DELETE FROM public.conversations WHERE id=%s AND user_id=%s", (conversation_id, user_id))
 
 
+def truncate(conn, conversation_id: str, keep: int):
+    """다시 보내기: 앞의 keep개 메시지만 남기고 그 뒤 기록을 지운다(새 답이 그 자리를 대체한다)."""
+    conn.execute("DELETE FROM public.messages WHERE conversation_id=%s AND id NOT IN "
+                 "(SELECT id FROM public.messages WHERE conversation_id=%s ORDER BY sequence LIMIT %s)",
+                 (conversation_id, conversation_id, keep))
+
+
 def append_pair(conn, conversation_id: str, request_id: str, label: str, response: dict):
     from uuid import uuid4
     response.setdefault('answer_id', str(uuid4()))

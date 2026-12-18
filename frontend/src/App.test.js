@@ -216,22 +216,48 @@ test('login dialog closes with Escape without closing the sidebar or starting OA
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); localStorage.clear(); });
 
-test('resend and edit append requests in the same conversation without resuming pending conditions', async () => {
+test('resend and edit replace the question in place in the same conversation without resuming pending conditions', async () => {
   await sendQuestion('자동문 3개소 설치 비용');
   const thread = sendChat.mock.results[0].value;
   const original = await thread;
   await act(async () => Simulate.click(container.querySelector('[aria-label="질문 다시 보내기"]')));
   expect(sendChat).toHaveBeenLastCalledWith(expect.objectContaining({ thread_id: original.thread_id, message: '자동문 3개소 설치 비용', restart: true }));
-  expect(container.querySelectorAll('.user-bubble')).toHaveLength(2);
+  expect(sendChat.mock.calls.at(-1)[0]).not.toHaveProperty('replace_from');  // 비회원은 서버 기록이 없어 화면만 바꾼다
+  expect(container.querySelectorAll('.user-bubble')).toHaveLength(1);
   act(() => Simulate.click(container.querySelector('[aria-label="질문 편집하기"]')));
   const editor = container.querySelector('[aria-label="질문 편집"]');
   expect(editor.value).toBe('자동문 3개소 설치 비용');
   act(() => Simulate.change(editor, { target: { value: '  자동문 5개소 설치 비용  ' } }));
   await act(async () => Simulate.click(container.querySelector('.user-question-edit-actions button:last-child')));
   expect(sendChat).toHaveBeenLastCalledWith(expect.objectContaining({ thread_id: original.thread_id, message: '자동문 5개소 설치 비용', restart: true }));
-  expect(container.querySelectorAll('.user-bubble')).toHaveLength(3);
-  expect(container.querySelector('.user-bubble').textContent).toBe('자동문 3개소 설치 비용');
+  expect([...container.querySelectorAll('.user-bubble')].map(el => el.textContent)).toEqual(['자동문 5개소 설치 비용']);
   expect(container.querySelectorAll('.chat-history-select')).toHaveLength(1);
+});
+
+test('member resend of an earlier question drops it and everything after, and tells the server how many messages to keep', async () => {
+  act(() => root.unmount());
+  mockAuthClient = { auth: {
+    getSession: jest.fn().mockResolvedValue({ data: { session: { user: { id: 'A', email: 'a@example.com' } } } }),
+    onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })),
+    signOut: jest.fn().mockResolvedValue({ error: null }),
+  } };
+  listConversations.mockResolvedValue([{ id: 'saved-id', title: '저장된 견적' }]);
+  readConversation.mockResolvedValue([
+    { id: 'u1', role: 'user', text: '첫 질문' }, { id: 'a1', role: 'assistant', response: response('saved-id', '첫 답변') },
+    { id: 'u2', role: 'user', text: '둘째 질문' }, { id: 'a2', role: 'assistant', response: response('saved-id', '둘째 답변') },
+  ]);
+  root = createRoot(container);
+  await act(async () => root.render(<App />));
+  await act(async () => Simulate.click(container.querySelector('.chat-history-select')));
+  const resendButtons = () => container.querySelectorAll('[aria-label="질문 다시 보내기"]');
+  await act(async () => Simulate.click(resendButtons()[1]));
+  expect(sendChat.mock.calls.at(-1)[0]).toEqual(expect.objectContaining({ conversation_id: 'saved-id', message: '둘째 질문', restart: true, replace_from: 2 }));
+  expect([...container.querySelectorAll('.user-bubble')].map(el => el.textContent)).toEqual(['첫 질문', '둘째 질문']);
+  expect(container.querySelector('.messages').textContent).toContain('첫 답변');
+  expect(container.querySelector('.messages').textContent).not.toContain('둘째 답변');
+  await act(async () => Simulate.click(resendButtons()[0]));
+  expect(sendChat.mock.calls.at(-1)[0]).toEqual(expect.objectContaining({ message: '첫 질문', restart: true, replace_from: 0 }));
+  expect([...container.querySelectorAll('.user-bubble')].map(el => el.textContent)).toEqual(['첫 질문']);
 });
 
 test('editing can be cancelled without requests and cannot send an empty draft', async () => {
@@ -713,7 +739,7 @@ test('expired resend recovers as message only with a new request_id', async () =
   const retried = sendChat.mock.calls[2][0];
   expect(retried).toEqual({ thread_id: null, message: '다시 보낼 질문', request_id: expect.any(String) });
   expect(retried.request_id).not.toBe(failed.request_id);
-  expect(container.querySelectorAll('.message.user')).toHaveLength(2);
+  expect(container.querySelectorAll('.message.user')).toHaveLength(1);
   expect(container.querySelector('.user-question-failed')).toBeNull();
 });
 

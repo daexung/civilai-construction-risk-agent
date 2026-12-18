@@ -53,7 +53,7 @@ interface Props {
   loading: boolean;
   generating?: boolean;
   onSendMessage: (text: string) => void;
-  onResendMessage?: (text: string) => void;
+  onResendMessage?: (text: string, turnId?: string) => void;
   onSendAnswers: (answers: Record<string, ChoiceValue>, summary: string, refs?: Record<string, string>) => void;
   onChangeConditions: (turnId: string, conditions: Record<string, string>) => void;
   onNewChat: () => void;
@@ -884,7 +884,7 @@ function ChatAreaView({ turns, loading, generating = loading, inputDisabled, onS
               {turn.role === 'notice' ? (
                 <p className="chat-thread-notice" role="note">{turn.text}</p>
               ) : turn.role === 'user' ? (
-                <UserQuestion text={turn.text ?? ''} disabled={blocked} onResend={onResendMessage}
+                <UserQuestion text={turn.text ?? ''} disabled={blocked} onResend={onResendMessage && (text => onResendMessage(text, turn.id))}
                   failed={!!turn.failed} failureMessage={turn.failed?.message} onRetry={turn.failed && i === turns.length - 1 && onRetry ? () => onRetry(turn) : undefined} />
               ) : (
                 <div className="assistant-body">

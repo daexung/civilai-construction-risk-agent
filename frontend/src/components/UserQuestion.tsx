@@ -21,7 +21,7 @@ export default function UserQuestion({ text, disabled, onResend, failed, failure
             event.preventDefault(); submit();
           }
         }} />
-      <p>원래 기록은 유지돼요. 다시 요청하면 이용 횟수 1회가 차감돼요.</p>
+      <p>이 질문부터 아래 기록은 새 답으로 바뀌어요. 다시 요청하면 이용 횟수 1회가 차감돼요.</p>
       <div className="user-question-edit-actions">
         <button type="button" onClick={cancel}>취소</button>
         <button type="button" disabled={disabled || !draft.trim()} onClick={submit}>수정해서 다시 보내기</button>
