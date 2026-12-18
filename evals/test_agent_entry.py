@@ -9,7 +9,6 @@ from backend.knowledge import runtime
 @pytest.fixture
 def env(monkeypatch):
     monkeypatch.setenv("AGENT_LOOP", "on")
-    monkeypatch.delenv("ROUTER_V2", raising=False)
     monkeypatch.setattr(runtime, "enabled", lambda: True)
     env.asked, env.seen = [], []
 
@@ -41,7 +40,7 @@ def test_estimate_is_handed_to_estimate_flow(env):
     env.status = "estimate"
     d.run_turn(None, {"message": "자동문 3개소 설치하면 얼마야"})
     assert env.seen == ["estimate"]
-    assert d._V2_LABEL.get() is None  # 턴이 끝나면 판단을 지운다
+    assert d._ENTRY_LABEL.get() is None  # 턴이 끝나면 판단을 지운다
 
 
 def test_estimate_without_work_falls_back_to_consult(env):

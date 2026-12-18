@@ -200,7 +200,6 @@ class DialogueState(TypedDict, total=False):
     aggregate_parent: bool
     notices: list[str]
     quick_last: dict | None    # 빠른 질문 탭의 직전 질문·답(이어 묻기용)
-    clarify_message: str | None  # v2 라우터가 되물은 원래 질문(버튼 답과 합쳐 다시 판단)
 
 
 def new_dialogue() -> DialogueState:
@@ -209,7 +208,7 @@ def new_dialogue() -> DialogueState:
             "scope_source": None, "scope_stage": None, "scope_receipt": None,
             "scope_owner_choices": {}, "unified_estimate": False,
             "target_choices": {}, "target_message": None, "aggregate_parent": False, "notices": [],
-            "quick_last": None, "clarify_message": None}
+            "quick_last": None}
 
 
 FOLLOWUP_SCHEMA = {"type": "object", "properties": {"question": {"type": "string"}}, "required": ["question"]}
@@ -809,75 +808,17 @@ def _compact(data: dict) -> dict:
 
 # ---- 한 턴 ----
 
-# ---- v2 라우터 연결 (ROUTER_V2=on, 기본 꺼짐) ----
-# 한 턴에 AI 판단은 한 번만 한다. 그 턴의 메시지에 대한 판단을 여기 두고, 예전 규칙 대신 쓴다.
-_V2_LABEL: contextvars.ContextVar[tuple[str, str, dict | None] | None] = contextvars.ContextVar("router_v2_label", default=None)
-CLARIFY_FIELD = "router_clarify"
+# ---- 입구 판단 ----
+# 한 턴에 AI 판단은 한 번만 한다. 입구(v3)가 정한 그 턴의 갈래(qa·estimate)와 답을 여기 두고, 낱말 규칙 대신 쓴다.
+_ENTRY_LABEL: contextvars.ContextVar[tuple[str, str, dict | None] | None] = contextvars.ContextVar("entry_label", default=None)
 
 
 def _route(message: str, previous_route: str | None = None) -> str:
-    """이 턴 메시지에 대한 v2 판단이 있으면 그것을, 없으면 예전 규칙 결과를 돌려준다."""
-    cached = _V2_LABEL.get()
+    """이 턴 메시지에 대한 입구 판단이 있으면 그것을, 없으면 낱말 규칙 결과를 돌려준다."""
+    cached = _ENTRY_LABEL.get()
     if cached and cached[0] == message:
         return cached[1]
     return _rule_route(message, previous_route)
-
-
-def _v2_is_calc(r: dict) -> bool:
-    """돈은 묻지 않았지만 물량으로 품을 계산해야 하는 질문(설계 11절 정할 것 ①). 라우터 값만 본다."""
-    return r["kind"] == "qa" and r.get("wants") == "calculate" and bool(r.get("quantity")) and r.get("target") is not None
-
-
-def _v2_qa_requests(message: str) -> list[dict]:
-    """이번 턴 v2 라우터의 상담 요청(계산 질문 제외). 없으면 빈 목록(예전 상담 검색을 쓴다)."""
-    cached = _V2_LABEL.get()
-    if not cached or cached[0] != message or not cached[2]:
-        return []
-    return [r for r in cached[2].get("requests") or [] if r["kind"] == "qa" and not _v2_is_calc(r)]
-
-
-def _v2_plan(message: str) -> dict | None:
-    """이번 턴 v2 라우터가 뽑은 새 견적 요청을 그대로 견적 계획으로 옮긴다(낱말 규칙으로 다시 쪼개지 않는다).
-    근거 구절이 문장에 있는지는 라우터가 이미 확인했다."""
-    cached = _V2_LABEL.get()
-    if not cached or cached[0] != message or not cached[2]:
-        return None
-    requests = [r for r in cached[2].get("requests") or []
-                if (r["kind"] == "estimate" and r["estimate_mode"] == "new") or _v2_is_calc(r)]
-    if not requests or any(r.get("target") is None for r in requests):
-        return None
-    items = []
-    for number, req in enumerate(requests, 1):
-        quantity, conditions = req.get("quantity"), req.get("conditions") or []
-        spans = [{"kind": "work", "value": req["target"]["user_text"], "text": req["target"]["evidence"]}]
-        if quantity:
-            spans.append({"kind": "quantity", "value": quantity["value"], "text": quantity["evidence"]})
-        spans += [{"kind": "condition", "value": c["text"], "text": c["evidence"]} for c in conditions]
-        item = {"item_id": f"i{number}", "request_text": " ".join(dict.fromkeys(span["text"] for span in spans)),
-                "source_spans": spans, "router_request": req}
-        if quantity and quantity.get("unit"):
-            item["quantity"] = {"value": quantity["value"].replace(",", ""), "unit": quantity["unit"]}
-        items.append(item)
-    # 돈을 묻는 요청이 하나도 없으면 품까지만 계산한다
-    goal = "cost" if any(r["kind"] == "estimate" for r in requests) else "labor"
-    return {"original_request": message, "items": items, "goal": goal}
-
-
-def _v2_previous(state: DialogueState) -> dict | None:
-    route = state.get("route")
-    if route not in ("estimate", "qa"):
-        return None
-    return {"kind": "estimate_result" if route == "estimate" else "qa_answer",
-            "last_answer_summary": str((state.get("turn") or {}).get("answer") or "")[:300]}
-
-
-def _v2_label(res: dict) -> str:
-    if res["status"] != "ok":
-        return "failed"
-    out = res["output"]
-    if out["route"] != "work":
-        return out["route"]
-    return "estimate" if any(r["kind"] == "estimate" or _v2_is_calc(r) for r in out["requests"]) else "qa"
 
 
 def _template_turn(state: DialogueState, answer: str, trace: list, pending: list | None = None) -> DialogueState:
@@ -896,7 +837,7 @@ def _agent_entry(state: DialogueState, request: dict, generate, clock) -> Dialog
     에이전트가 견적(estimate)으로 넘기면 기존 견적 흐름을, 아니면 그 답을 그대로 쓴다.
     진행 중인 견적(세션·범위 카드)의 말은 아직 견적 흐름이 바로 받는다(다음 단계에서 에이전트로)."""
     message = (request.get("message") or "").strip()
-    if (os.environ.get("AGENT_LOOP") != "on" or _V2_LABEL.get() is not None or not message
+    if (os.environ.get("AGENT_LOOP") != "on" or _ENTRY_LABEL.get() is not None or not message
             or request.get("answers") or request.get("restart") or request.get("_multi_item_id")
             or request.get("mode") == "quick" or request.get("conditions") is not None
             or (state or {}).get("session") or (state or {}).get("scope_analysis")):
@@ -907,21 +848,21 @@ def _agent_entry(state: DialogueState, request: dict, generate, clock) -> Dialog
     from backend.agent.v3 import consult
     loop = consult.ask(message)
     label = "estimate" if loop["status"] == "estimate" else "qa"
-    token = _V2_LABEL.set((message, label, {"v3_loop": loop}))
+    token = _ENTRY_LABEL.set((message, label, {"v3_loop": loop}))
     try:
         result = _run_turn(state, request, generate, clock)
     finally:
-        _V2_LABEL.reset(token)
+        _ENTRY_LABEL.reset(token)
     entry = [{"tool": "agent_entry", "label": label, "calls": loop["calls"]}]
     turn = result.get("turn") or {}
     if label == "estimate" and turn.get("answer") == NO_WORK_ANSWER and not result.get("session") and not result.get("pending"):
         # 견적으로 넘겼지만 견적할 작업을 못 찾았다(예: "날씨와 공사비의 상관관계"). 안내 문구 대신 상담으로 다시 답한다.
         loop = consult.ask(message, allow_estimate=False)
-        token = _V2_LABEL.set((message, "qa", {"v3_loop": loop}))
+        token = _ENTRY_LABEL.set((message, "qa", {"v3_loop": loop}))
         try:
             result = _run_turn(state, request, generate, clock)
         finally:
-            _V2_LABEL.reset(token)
+            _ENTRY_LABEL.reset(token)
         entry.append({"tool": "agent_entry", "label": "qa", "calls": loop["calls"], "reason": "estimate_without_work"})
     turn = result.get("turn")
     if isinstance(turn, dict):
@@ -930,60 +871,11 @@ def _agent_entry(state: DialogueState, request: dict, generate, clock) -> Dialog
 
 
 def run_turn(state: DialogueState, request: dict, generate=None, clock=time.monotonic) -> DialogueState:
-    """턴 입구. AGENT_LOOP=on이면 에이전트가, ROUTER_V2=on이면 v2 라우터가 갈래를 한 번 정하고, 나머지는 기존 흐름(_run_turn)을 쓴다."""
+    """턴 입구. AGENT_LOOP=on이면 에이전트가 갈래를 한 번 정하고, 나머지는 기존 흐름(_run_turn)을 쓴다."""
     entered = _agent_entry(state, request, generate, clock)
     if entered is not None:
         return entered
-    if (os.environ.get("ROUTER_V2") != "on" or _V2_LABEL.get() is not None or request.get("restart")
-            or request.get("_multi_item_id") or request.get("mode") == "quick"):
-        return _run_turn(state, request, generate, clock)
-    state = state or new_dialogue()
-    answers = request.get("answers") or {}
-    message = (request.get("message") or "").strip()
-    if CLARIFY_FIELD in answers:  # 되묻기 버튼 답: 원래 질문 + 고른 값으로 다시 판단한다
-        question = next((q for q in state.get("pending") or [] if q.get("field") == CLARIFY_FIELD), None)
-        if not question or (request.get("refs") or {}).get(CLARIFY_FIELD) != question.get("ref")                 or answers[CLARIFY_FIELD] not in (question.get("choices") or []):
-            return _template_turn(state, "선택 카드가 오래되었어요. 질문을 다시 보내 주세요.", [])
-        # 고른 값은 갈래 판단에만 쓰고, 이후 흐름(범위·검색)에는 사용자의 원래 질문만 넘긴다.
-        message = state.get("clarify_message") or ""
-        routing_message = f"{message} (원하는 것: {answers[CLARIFY_FIELD]})"
-        state = {**state, "pending": [], "clarify_message": None}
-        request = {key: value for key, value in request.items() if key not in ("answers", "refs")}
-        request["message"] = message
-    elif not message or answers:
-        return _run_turn(state, request, generate, clock)
-    else:
-        routing_message = message
-    from backend.agent.v2 import router as v2router
-    res = v2router.route_turn(routing_message, _v2_previous(state))
-    label = _v2_label(res)
-    trace = [{"tool": "router_v2", "status": res["status"], "label": label,
-              "calls_used": res.get("calls_used"), "errors": res.get("errors") or []}]
-    if label == "failed":
-        return _template_turn(state, "잠시 후 다시 시도해 주세요.", trace)
-    if label == "clarify":
-        clarify = res["output"].get("clarify") or {}
-        ask, options = clarify.get("ask") or "어떤 결과를 원하시는지 알려 주세요.", clarify.get("options") or []
-        revision = (state.get("pending_revision") or 0) + 1
-        pending = []
-        if options:
-            version = question_version(message, CLARIFY_FIELD, options)
-            pending = [{"field": CLARIFY_FIELD, "question_id": CLARIFY_FIELD, "version": version,
-                        "scope": "clarify", "item_id": None, "stage": "clarify", "kind": "choice",
-                        "required": True, "ask": "원하는 답을 골라 주세요", "choices": list(options),
-                        "ref": _ref({"question_id": CLARIFY_FIELD, "version": version}, revision)}]
-        working = _template_turn(state, ask, trace, pending)
-        working["pending_revision"], working["clarify_message"] = revision, message
-        return working
-    token = _V2_LABEL.set((message, label, res.get("output")))
-    try:
-        result = _run_turn(state, request, generate, clock)
-    finally:
-        _V2_LABEL.reset(token)
-    turn = result.get("turn")
-    if isinstance(turn, dict):
-        turn["trace"] = [*trace, *(turn.get("trace") or [])]
-    return result
+    return _run_turn(state, request, generate, clock)
 
 
 def _run_turn(state: DialogueState, request: dict, generate=None, clock=time.monotonic) -> DialogueState:
@@ -1098,9 +990,8 @@ def _run_turn(state: DialogueState, request: dict, generate=None, clock=time.mon
         if message_for_scope and request.get("answers") is None and not request.get("restart") \
                 and (not session or explicit_new) \
                 and _route(message_for_scope, working.get("route")) == "estimate":
-            v2_plan = _v2_plan(message_for_scope)
-            analysis = {} if v2_plan else scope.analyze_request(message_for_scope)
-            questions = [] if v2_plan else _scope_questions(analysis, working.get("pending_revision", 0) + 1)
+            analysis = scope.analyze_request(message_for_scope)
+            questions = _scope_questions(analysis, working.get("pending_revision", 0) + 1)
             if len(questions) == 1 and questions[0]["choices"] == ["계산에 포함", "작업에서 제외"]:
                 # 물을 작업이 하나뿐이고 포함/제외만 고르는 질문이면 답은 늘 '계산에 포함'이다. 카드를 띄우지 않고 같은 턴에서 그 답으로 진행한다
                 # (이용 횟수도 한 번만 쓴다). 둘 이상일 때만 작업별로 묻는다.
@@ -1121,14 +1012,12 @@ def _run_turn(state: DialogueState, request: dict, generate=None, clock=time.mon
                                    "llm_info": budget.record(), "last_status": "needs_input"}
                 working.pop("request", None)
                 return working
-            if v2_plan or analysis.get("work_items"):
+            if analysis.get("work_items"):
                 # A one-item request uses this same scope/session/runner path; no legacy single-estimate fork.
-                plan = v2_plan
-                if not plan:
-                    decisions = _scope_decisions(analysis, {})
-                    receipt = scope.confirm_analysis(message_for_scope, analysis, decisions)["confirmation"]
-                    resolved = scope.confirmed_result(message_for_scope, analysis, receipt)
-                    plan = (resolved.get("calculation") or {}).get("plan")
+                decisions = _scope_decisions(analysis, {})
+                receipt = scope.confirm_analysis(message_for_scope, analysis, decisions)["confirmation"]
+                resolved = scope.confirmed_result(message_for_scope, analysis, receipt)
+                plan = (resolved.get("calculation") or {}).get("plan")
                 if plan:
                     try:
                         working["session"] = new_session({**plan, "basis_date": request.get("basis_date")})
@@ -1180,19 +1069,13 @@ def _run_turn(state: DialogueState, request: dict, generate=None, clock=time.mon
         policy = "llm" if use_llm else "rule"
         if knowledge_qa:
             working['route'] = 'qa'
-            v2_qa = None if os.environ.get("AGENT_LOOP") == "on" else _v2_qa_requests(message)
-            if os.environ.get("AGENT_LOOP") == "on":  # v3 도구 루프 시험판(기본 꺼짐). 라우터 v2 호출을 건너뛴다
+            if os.environ.get("AGENT_LOOP") == "on":  # v3 도구 루프
                 from backend.agent.v3 import consult
-                cached = _V2_LABEL.get()  # 입구에서 에이전트가 이미 답했으면 다시 부르지 않는다
+                cached = _ENTRY_LABEL.get()  # 입구에서 에이전트가 이미 답했으면 다시 부르지 않는다
                 loop = (cached[2]["v3_loop"] if cached and cached[0] == message and "v3_loop" in (cached[2] or {})
                         else consult.ask(message))
                 result = {"status": "ok", "data": {"knowledge": consult.to_knowledge(loop), "sections": [],
                                                    "v3_loop": {k: loop[k] for k in ("status", "calls", "steps", "errors")}},
-                          "missing": [], "rejected": {}, "revision": None}
-            elif v2_qa:
-                from backend.agent.v2 import qa as v2qa
-                out = v2qa.ask(message, v2_qa)
-                result = {"status": "ok", "data": {"knowledge": out["knowledge"], "sections": [], "v2_qa": out["trace"]},
                           "missing": [], "rejected": {}, "revision": None}
             else:
                 result = _run_tool(working, 'search_standard', {'query': message}, message, budget)

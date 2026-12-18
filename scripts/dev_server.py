@@ -4,7 +4,6 @@
   - 품셈 지식 DB는 .env의 CHAT_DATABASE_URL을 **읽기 전용 연결로만** 쓴다(runtime.Engine이 read_only로 연다).
   - 대화 저장·사용량 DB는 끈다. 로컬 대화가 운영 DB에 쌓이지 않게 하려는 것이라, 회원 대화 저장은 동작하지 않는다(비회원으로 시험).
   - 사용량은 항상 0회로 보여 준다.
---router-v2: v2 라우터 켜기(ROUTER_V2=on).
 --agent-loop: v3 상담 도구 루프 켜기(AGENT_LOOP=on). 상담 질문만 새 방식으로 답한다.
 --offline: 외부 호출 없이(Gemini 끔, BM25 검색) 화면 배치만 볼 때.
 
@@ -33,8 +32,6 @@ else:
     os.environ.update({"AGENT_LLM": "on", "KNOWLEDGE_RETRIEVAL": "v1", "AGENT_MODE": "tools",
                        "LLM_PROVIDER": os.environ.get("LLM_PROVIDER", "studio")})
     os.environ.setdefault("KNOWLEDGE_DATABASE_URL", os.environ.get("CHAT_DATABASE_URL", ""))
-if "--router-v2" in sys.argv:
-    os.environ["ROUTER_V2"] = "on"
 if "--agent-loop" in sys.argv:  # v3 상담 도구 루프 시험판(backend/agent/v3/consult.py)
     os.environ["AGENT_LOOP"] = "on"
 os.environ["APP_ENV"] = "development"

@@ -306,7 +306,7 @@ def work_log(out: dict) -> dict:
 
 
 def to_knowledge(out: dict, engine=None) -> dict:
-    """루프 결과 → 채팅 화면이 받는 KnowledgeResult 형태(v2 qa.build_result와 같은 키). 인용 줄은 근거 원문 카드에 표시한다."""
+    """루프 결과 → 채팅 화면이 받는 KnowledgeResult 형태. 인용 줄은 근거 원문 카드에 표시한다."""
     import uuid
     from backend.api import local_trial_answer as ta
     from backend.knowledge import runtime
