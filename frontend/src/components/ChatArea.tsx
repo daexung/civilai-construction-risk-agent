@@ -9,6 +9,7 @@ import { EXAMPLE_QUESTIONS } from '../examples';
 import { showToast } from '../toast';
 import { BillTable, ConditionsBar, RateTable, StatementTable } from './StatementView';
 import EstimateSummary from './EstimateSummary';
+import ThinkingDots from './ThinkingDots';
 import './ChatArea.css';
 import './ChatWorkspace.css';
 import ChatHistoryItem from './ChatHistoryItem';
@@ -69,6 +70,21 @@ function thinkSteps(question: string): [number, string][] {
   const q = question.trim().replace(/\s+/g, ' ');
   const quoted = q ? `'${q.length > 15 ? `${q.slice(0, 15)}…` : q}' 질문을` : '질문을';
   return [[0, `${quoted} 파악하고 있어요.`], [3, '관련 자료를 확인하고 있어요.'], [12, '답을 정리하고 있어요.']];
+}
+
+// 현재 단계 한 줄만 보인다. 단계가 바뀌면 이전 줄은 위로 사라지고 새 줄이 아래서 올라온다.
+function ThinkingLine({ steps, seconds }: { steps: [number, string][]; seconds: number }) {
+  const current = steps.filter(([from]) => seconds >= from).pop()?.[1] ?? steps[0][1];
+  const [lines, setLines] = useState<{ text: string; out: boolean }[]>([{ text: current, out: false }]);
+  useEffect(() => {
+    setLines(prev => prev[prev.length - 1].text === current ? prev
+      : [...prev.map(l => ({ ...l, out: true })), { text: current, out: false }]);
+    const timer = window.setTimeout(() => setLines(prev => prev.filter(l => !l.out)), 400);
+    return () => window.clearTimeout(timer);
+  }, [current]);
+  return <div className="think-line" role="status" aria-label="진행 단계">
+    {lines.map(l => <div key={l.text} className={`think-text${l.out ? ' out' : ''}`}>{l.text}</div>)}
+  </div>;
 }
 
 function limitItem(limit: ApplicabilityScope['limits'][number], key: number) {
@@ -895,21 +911,9 @@ function ChatAreaView({ turns, loading, generating = loading, inputDisabled, onS
           {generating && (
             <div className="message assistant thinking">
               <div className="loading-indicator">
-                <svg width="26" height="20" viewBox="0 0 40 30" fill="none">
-                  <rect className="brick b1" x="0" y="22" width="11" height="7" rx="1.5" fill="#3a7d44" />
-                  <rect className="brick b2" x="13" y="22" width="11" height="7" rx="1.5" fill="#3a7d44" />
-                  <rect className="brick b3" x="26" y="22" width="11" height="7" rx="1.5" fill="#3a7d44" />
-                  <rect className="brick b4" x="6" y="14" width="11" height="7" rx="1.5" fill="#2e6436" />
-                  <rect className="brick b5" x="20" y="14" width="11" height="7" rx="1.5" fill="#2e6436" />
-                  <rect className="brick b6" x="13" y="6" width="11" height="7" rx="1.5" fill="#14532d" />
-                </svg>
-                <span className="think-label animate">{thinkingSeconds.toFixed(0)}초 동안 생각 중...</span>
+                <ThinkingDots />
+                <ThinkingLine steps={thinkSteps(activeUserTurn?.text ?? '')} seconds={thinkingSeconds} />
               </div>
-              <ul className="think-steps" aria-label="진행 단계">
-                {thinkSteps(activeUserTurn?.text ?? '').filter(([from]) => thinkingSeconds >= from).map(([, text], i, shown) => (
-                  <li key={text} className={i < shown.length - 1 ? 'done' : 'active'}>{text}</li>
-                ))}
-              </ul>
               {thinkingSeconds >= 30 && <p className="chat-wait-notice" role="status">응답이 지연되고 있어요. 완료되면 여기에 표시됩니다. 기다리는 동안 다음 질문을 작성할 수 있어요.</p>}
             </div>
           )}
