@@ -242,14 +242,18 @@ def _call(prompt: str, system: str) -> dict | None:
             return None
 
 
-def ask(question: str, engine=None, call=_call) -> dict:
-    """반환: status(answered·need_condition·not_found·out_of_scope·estimate·incomplete), text, ask, cites, values, calls, steps, errors."""
+def ask(question: str, engine=None, call=_call, allow_estimate: bool = True) -> dict:
+    """반환: status(answered·need_condition·not_found·out_of_scope·estimate·incomplete), text, ask, cites, values, calls, steps, errors.
+    allow_estimate=False: 견적 계산기가 이미 작업을 못 찾은 질문. estimate로 넘기지 않고 원문으로 답하게 한다."""
     from backend.knowledge import runtime
     engine = engine or runtime.engine()
     system = SYSTEM.format(skills=json.dumps(skill_list(), ensure_ascii=False))
     with engine.lock:  # ponytail: 엔진 전체 잠금(동시 요청 직렬화). 동시 사용자가 늘면 요청별 연결로
         s = Session(engine)
         log = [f"질문: {question}", "## 검색(질문 그대로)", s.run("search", question)]
+        if not allow_estimate:
+            log.insert(1, "## 안내\n견적 계산기가 이 질문에서 견적할 작업을 찾지 못했다. status에 estimate를 쓰지 말고 "
+                          "원문 근거로 답하거나 not_found·out_of_scope로 끝낸다.")
         steps, last, errs = [], None, []
         for n in range(1, MAX_CALLS + 1):
             tail = "\n\n이번이 마지막 호출이에요. actions를 비우고 answer로 끝내세요." if n == MAX_CALLS else ""
@@ -273,6 +277,8 @@ def ask(question: str, engine=None, call=_call) -> dict:
                   "line": int(c.split(".")[1]), "text": s.lines[c]}
                  for c in expand_cites((last or {}).get("cites"), s.lines, s.calcs) if c in s.lines]
         status = (last or {}).get("status") if last and not errs else "incomplete"
+        if status == "estimate" and not allow_estimate:
+            status = "not_found"  # 또 견적으로 넘기면 되돌릴 곳이 없다. 찾지 못함으로 답한다
         last = last or {}
         values = [{**v, "chunk_id": s.cands[src.split(".")[0]]["chunk_id"], "line": int(src.split(".")[1])}
                   if (src := str(v.get("source", "")).strip()) in s.lines else v for v in last.get("values") or []]

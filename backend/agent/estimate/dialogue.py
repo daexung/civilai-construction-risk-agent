@@ -681,6 +681,10 @@ def _facts(state: DialogueState, log: list) -> tuple[list[dict], list[str]]:
     return facts, literals
 
 
+# 도구를 하나도 안 쓰고 끝난 턴의 안내. 입구가 견적으로 넘겼는데 이 문구가 나오면 견적할 작업을 못 찾은 것이다.
+NO_WORK_ANSWER = "공사비·품셈과 관련된 질문을 해 주세요."
+
+
 def _template(state: DialogueState, log: list, facts: list[dict], notices: list) -> str:
     by_id = {fact["id"]: fact for fact in facts}
     parts = list(notices)
@@ -703,7 +707,7 @@ def _template(state: DialogueState, log: list, facts: list[dict], notices: list)
     elif last and last.get("data", {}).get("reason"):
         answer = str(last["data"]["reason"])
     elif not log:
-        answer = "공사비·품셈과 관련된 질문을 해 주세요."
+        answer = NO_WORK_ANSWER
     if state["pending"]:
         # 조회만 한 턴(대기 질문 유지)이면 물은 내용을 먼저 답하고 대기 질문을 다시 안내한다.
         if state.get("pending_kept") and answer:
@@ -908,9 +912,20 @@ def _agent_entry(state: DialogueState, request: dict, generate, clock) -> Dialog
         result = _run_turn(state, request, generate, clock)
     finally:
         _V2_LABEL.reset(token)
+    entry = [{"tool": "agent_entry", "label": label, "calls": loop["calls"]}]
+    turn = result.get("turn") or {}
+    if label == "estimate" and turn.get("answer") == NO_WORK_ANSWER and not result.get("session") and not result.get("pending"):
+        # 견적으로 넘겼지만 견적할 작업을 못 찾았다(예: "날씨와 공사비의 상관관계"). 안내 문구 대신 상담으로 다시 답한다.
+        loop = consult.ask(message, allow_estimate=False)
+        token = _V2_LABEL.set((message, "qa", {"v3_loop": loop}))
+        try:
+            result = _run_turn(state, request, generate, clock)
+        finally:
+            _V2_LABEL.reset(token)
+        entry.append({"tool": "agent_entry", "label": "qa", "calls": loop["calls"], "reason": "estimate_without_work"})
     turn = result.get("turn")
     if isinstance(turn, dict):
-        turn["trace"] = [{"tool": "agent_entry", "label": label, "calls": loop["calls"]}, *(turn.get("trace") or [])]
+        turn["trace"] = [*entry, *(turn.get("trace") or [])]
     return result
 
 
