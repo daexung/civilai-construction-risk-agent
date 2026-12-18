@@ -771,6 +771,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  align-self: stretch; /* 문구 칸(.think-line)은 글자를 겹쳐 띄워서 스스로 폭이 없다. 줄 전체 폭을 받아야 보인다 */
 }
 
 .think-label {
