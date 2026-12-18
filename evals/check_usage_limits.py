@@ -44,7 +44,7 @@ def main():
                          (member, f'quota-{member}@example.invalid'))
         with patch.object(limits, 'now', return_value=today), \
                 patch.object(chat_storage, 'identity', side_effect=lambda auth: member if auth else None), \
-                patch.object(api, '_chat_response', side_effect=fake_response) as agent:
+                patch.object(api, '_dialogue_chat', side_effect=fake_response) as agent:
             assert client.post('/api/chat', json={'message': ''}, headers=guest_headers).status_code == 422
             for _ in range(5):
                 assert client.post('/api/chat', json={'message': 'fixture'}, headers=guest_headers).status_code == 200
@@ -113,7 +113,7 @@ def main():
             conn.execute('DELETE FROM agent_state.daily_chat_usage WHERE usage_day IN (%s,%s)',
                          (today.date(), today.date() + timedelta(days=1)))
         for thread_id in list(api._GUESTS):
-            api.GRAPH.checkpointer.delete_thread(thread_id)
+            api.CHECKPOINTER.delete_thread(thread_id)
         api._GUESTS.clear()
     print('All quota checks passed')
 

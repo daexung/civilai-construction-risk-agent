@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import copy
-import os
 from datetime import date
 
 from fastapi import HTTPException
@@ -16,12 +15,6 @@ from backend.agent.estimate import dialogue, tools
 from backend.agent.tools.calc.format import approx
 from backend.agent.rules.specs import load_specs
 from backend.api.tables import add_tables, lookup_reference_rows, rate_rows, unit_price_rows
-
-
-def enabled() -> bool:
-    # New conversations use the unified Dialogue engine unless deployment opts
-    # back into the legacy graph. Existing checkpoints are routed separately.
-    return os.environ.get("AGENT_MODE", "tools") == "tools"
 
 
 FREE_CARD_ANSWER_LIMIT = 30

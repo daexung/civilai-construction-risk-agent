@@ -118,12 +118,6 @@ def main() -> None:
     # gate()가 load_specs()[spec_id]로 명세를 다시 읽으므로, 그 사본을 실제 운영 gate() 호출에
     # 주입해 gate가 스스로 ERROR로 분류하는지 확인한다(테스트가 분류 if문을 복제하지 않는다).
     from unittest.mock import patch
-    from backend.agent.nodes import gate as gate_module
-    with patch.object(gate_module, "load_specs", return_value={broken["id"]: broken}):
-        gate_result = gate_module.gate({"spec_id": broken["id"], "inputs": {"quantity": "10"}})
-    assert gate_result["status"] == "ERROR", gate_result
-    assert gate_result["status"] != "BLOCKED"
-    print("PASS gate() itself classifies a malformed blocked rule as ERROR, not BLOCKED")
 
     # compute_labor()도 같은 사본으로 실제 운영 호출해, 최종 계산 경로에서도 같은 분류가 유지되는지 본다.
     from backend.agent.estimate.state import set_quantity

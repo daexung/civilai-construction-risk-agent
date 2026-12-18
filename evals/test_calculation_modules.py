@@ -508,13 +508,10 @@ class GeneratedCalculationTests(unittest.TestCase):
         self.assertNotIn("27.3", prompts[0])
 
     def test_registered_module_reaches_gate_instead_of_stale_blocked_if(self):
-        from backend.agent.nodes.gate import gate
+        from backend.agent.tools.calc.generated import check_registered_blocked
         spec = draft("공통/6-3-1.json")
-        with patch("backend.agent.nodes.gate.load_specs", return_value={spec["id"]: spec}):
-            result = gate({"spec_id": spec["id"], "inputs": {
-                "height": "10", "crane_used": False, "is_roof_slab": False,
-            }})
-        self.assertNotEqual(result.get("status"), "BLOCKED")
+        blocked = check_registered_blocked(spec, {"height": "10", "crane_used": False, "is_roof_slab": False})
+        self.assertFalse(blocked)
 
     def test_registered_module_does_not_bypass_unrelated_block(self):
         from backend.agent.tools.calc.generated import check_registered_blocked

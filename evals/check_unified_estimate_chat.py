@@ -22,7 +22,6 @@ from backend.agent.estimate import aggregate as aggregate_module, dialogue, scop
 from backend.agent.rules.specs import load_specs  # noqa: E402
 from backend.api import dialogue_service  # noqa: E402
 from backend.api.tables import build_xlsx  # noqa: E402
-from backend.api.main import ChatRequest, _uses_dialogue  # noqa: E402
 from backend.agent.tools.source import citation  # noqa: E402
 
 
@@ -260,16 +259,6 @@ def main() -> None:
         assert {"조건으로 반영", "바탕면으로 반영"}.issubset(set(uncertain_q[0]["choices"]))
         print("PASS unconfirmed scope offers condition/background choices without dropping source text")
 
-    class Checkpointer:
-        def get_tuple(self, config):
-            if config["configurable"]["thread_id"].startswith("dlg:"):
-                return None
-            return type("Checkpoint", (), {"checkpoint": {"channel_values": {"route": "qa"}}})()
-    assert _uses_dialogue(Checkpointer(), "qa-to-estimate",
-                          ChatRequest(message="콘크리트 타설 비용 견적"))
-    assert not _uses_dialogue(Checkpointer(), "legacy-estimate-edit",
-                              ChatRequest(message="물량 200㎥로 바꿔"))
-    print("PASS QA-to-estimate transitions to Dialogue while saved legacy estimate edits stay legacy")
 
 
 if __name__ == "__main__":

@@ -97,7 +97,7 @@ class ScriptedLLM:
 
 def vague_after_ok(reply: dict, thread_id: str, before: tuple) -> bool:
     """모호한 요청 뒤: 확인 질문(scope)만 나오고 세션(물량·조건 포함)은 그대로."""
-    state = dialogue.load(dialogue.build_dialogue_graph(api_main.GRAPH.checkpointer), thread_id)
+    state = dialogue.load(dialogue.build_dialogue_graph(api_main.CHECKPOINTER), thread_id)
     current = tools._item(state["session"])
     after = (state["session"]["estimate_id"], current.get("request_text"), current.get("quantity"),
              (current.get("selection") or {}).get("section_no"), current["conditions"].get("pump_size"))
@@ -240,7 +240,7 @@ def check_free_card_answers(checks: list) -> None:
         before = usage["used"]; generate.reset_mock(); retrieval.reset_mock()
         with patch.object(chat_storage, "connection", return_value=conn), \
                 patch.object(chat_storage, "owned"), patch.object(chat_storage, "append_pair") as append, \
-                patch.object(api_main, "PostgresSaver", return_value=api_main.GRAPH.checkpointer):
+                patch.object(api_main, "PostgresSaver", return_value=api_main.CHECKPOINTER):
             member_response = api_main._member_chat(payload, member, (None, "fixture", True))
             member_count = dialogue.load(api_main.DIALOGUE, conversation)["free_card_answers"]
             duplicate[0] = {"payload": member_response}
@@ -250,11 +250,6 @@ def check_free_card_answers(checks: list) -> None:
                        and member_response["usage"]["used"] == before and member_replay == member_response
                        and dialogue.load(api_main.DIALOGUE, conversation)["free_card_answers"] == member_count
                        and generate.call_count == retrieval.call_count == 0))
-        with patch.object(api_main, "_uses_dialogue", return_value=False), \
-                patch.object(api_main, "_chat_response", return_value={"thread_id": valid["thread_id"], "status": "MISSING_INFO"}):
-            before = usage["used"]
-            post(valid)
-        checks.append(("C13 legacy 카드도 기존처럼 차감", usage["used"] == before + 1))
 
 
 def check_one_question(checks: list) -> None:
@@ -557,7 +552,7 @@ def main() -> int:
             return result
 
         def stored(thread_id: str) -> dict:
-            return dialogue.load(dialogue.build_dialogue_graph(api_main.GRAPH.checkpointer), thread_id)
+            return dialogue.load(dialogue.build_dialogue_graph(api_main.CHECKPOINTER), thread_id)
 
         # 1. 품셈 질문: 물량은 사용자 문장 그대로의 근거("1세제곱미터"), 공종만 묻는다
         llm.plan(("find_work", {}), ("set_conditions", {"quantity": {"value": "1", "unit": "㎥", "evidence": "1세제곱미터"}}),
@@ -651,7 +646,7 @@ def main() -> int:
                        and amount in cells))
 
         # 7. 새로고침: 저장소(체크포인터)에서 새 그래프로 읽어 마지막 응답·최신 견적 복원
-        fresh_graph = dialogue.build_dialogue_graph(api_main.GRAPH.checkpointer)
+        fresh_graph = dialogue.build_dialogue_graph(api_main.CHECKPOINTER)
         restored = dialogue_service.restore(fresh_graph, thread)
         same = {k: v for k, v in restored.items() if k not in ("answer_id", "timing", "usage", "guest_session")} == \
                {k: v for k, v in t5.items() if k not in ("answer_id", "timing", "usage", "guest_session")}
@@ -1194,19 +1189,6 @@ def main() -> int:
 
     check_free_card_answers(checks)
     check_one_question(checks)
-
-    # 13. 설정 off: 기존 흐름
-    os.environ["AGENT_MODE"] = ""
-    with patch("backend.api.usage_limits.processing", return_value=nullcontext((None, "fixture", False))), \
-            patch("backend.api.usage_limits.status", return_value={}), \
-            patch("backend.api.usage_limits.consume", return_value={}), \
-            patch.object(client, "generate", side_effect=AssertionError("LLM called")), \
-            patch.dict(os.environ, {"AGENT_LLM": "off"}), \
-            TestClient(api_main.app, headers={"X-Guest-Session": SECRET}) as http:
-        legacy = http.post("/api/chat", json={"message": "철근콘크리트 벽체 260㎥ 펌프차로 타설 비용"}).json()
-    checks.append(("D13 AGENT_MODE 꺼짐이면 기존 그래프 응답(ref 없음)",
-                   legacy["status"] == "MISSING_INFO" and "estimate_current" not in legacy
-                   and all("ref" not in q for q in legacy["questions"])))
 
     # 14. 범위 카드·계속 카드 이름: 요청 문장 전체를 작업 이름처럼 부르지 않는다.
     from backend.agent.estimate import dialogue as estimate_dialogue, scope as estimate_scope

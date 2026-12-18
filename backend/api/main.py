@@ -27,14 +27,11 @@ from fastapi import FastAPI, Header, Request
 from fastapi import HTTPException
 from fastapi.responses import FileResponse, Response, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from langgraph.types import Command
 from pydantic import BaseModel, Field, field_validator
 
-from backend.agent.graph import build_graph, capture_node_timings
 from backend.agent.rules.specs import load_specs
 from backend.agent.nodes.retrieve import get_search
 from backend.render_sources import render_source
-from backend.agent.state import new_state
 from backend.agent.nodes.fill import _common_fields, _valid_for_field
 from backend.api.tables import add_tables, build_xlsx, estimate_filename
 from backend.agent.tools.source.citation import prepare_citations, resolve_cites
@@ -51,11 +48,12 @@ from backend.api import accounts
 from backend.api import dialogue_service
 from backend.agent.estimate.dialogue import build_dialogue_graph, config as dialogue_config
 from backend.api.client_ip import client_ip
+from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.postgres import PostgresSaver
 
-GRAPH = build_graph()
-# AGENT_MODE=tools 대화 상태도 비회원은 같은 메모리 체크포인터에 둔다(현재 비회원 저장 정책 유지).
-DIALOGUE = build_dialogue_graph(GRAPH.checkpointer)
+# 비회원 대화 상태는 이 메모리 저장소에 둔다(회원은 요청마다 PostgresSaver).
+CHECKPOINTER = MemorySaver()
+DIALOGUE = build_dialogue_graph(CHECKPOINTER)
 _GUESTS: dict[str, dict] = {}
 # 중복 요청: (회원/비회원, 소유자, 대화, request_id) → 요청 지문·완료 신호·응답·차감 여부.
 # 사용량 차감과 실행보다 먼저 판정한다. 실패한 요청은 같은 ID로 다시 실행하되 다시 차감하지 않는다.
@@ -76,8 +74,7 @@ def _prepare_service() -> None:
     started = perf_counter()
     try:
         chat_storage.setup()
-        if dialogue_service.enabled():
-            usage_limits.require_request_charges()
+        usage_limits.require_request_charges()
         prepare_citations()
         from backend.knowledge import runtime as knowledge
         if knowledge.enabled():
@@ -555,69 +552,6 @@ def source_image(table_id: str) -> FileResponse:
     return FileResponse(path, media_type="image/png")
 
 
-def _uses_dialogue(checkpointer, thread_id: str | None, request: ChatRequest | None = None) -> bool:
-    """기존 실행 checkpoint를 우선 복원하되, QA graph 대화의 새 견적 요청은 Dialogue로 전환한다."""
-    if thread_id:
-        if checkpointer.get_tuple(dialogue_config(thread_id)) is not None:
-            return True
-        legacy = checkpointer.get_tuple({"configurable": {"thread_id": thread_id}})
-        if legacy is not None:
-            checkpoint = getattr(legacy, "checkpoint", None) or {}
-            values = checkpoint.get("channel_values", {}) if isinstance(checkpoint, dict) else {}
-            if request and request.message and dialogue_service.enabled():
-                from backend.agent.nodes.route import _rule_route
-                route = _rule_route(request.message, values.get("route"))
-                explicit_new = bool(re.search(r"새\s*견적|새로\s*(?:견적|계산)", request.message))
-                if route == "estimate" and (values.get("route") != "estimate" or explicit_new):
-                    return True
-            return False
-    return dialogue_service.enabled()
-
-
-def _finished_state(thread_id: str | None, graph=None) -> dict:
-    """계산이 끝난 thread의 그래프 state. 계산 결과가 없으면 404."""
-    if not thread_id:
-        raise HTTPException(status_code=404, detail="계산 결과가 없는 대화입니다")
-    snapshot = (graph or GRAPH).get_state({"configurable": {"thread_id": thread_id}})
-    if snapshot.next or not snapshot.values.get("statement"):
-        raise HTTPException(status_code=404, detail="계산 결과가 없는 대화입니다")
-    return snapshot.values
-
-
-def _change_conditions(payload: ChatRequest, graph=None) -> dict:
-    """공종 입력은 두고 공사 조건만 바꿔 원가계산서와 설명 문장을 다시 만든다."""
-    graph = graph or GRAPH
-    values = _finished_state(payload.thread_id, graph)
-    fields = {field["name"]: field for field in _common_fields()}
-    spec = load_specs().get(values.get("spec_id"))
-    if spec:
-        fields.update({field["name"]: field for field in spec.get("inputs", [])})
-        # Reviewed modules may expose typed site inputs that are not duplicated in the
-        # legacy spec. Keep the API edit contract aligned with the active calculator.
-        from backend.agent.tools.calc.generated import registered_module_for
-        module = registered_module_for(spec)
-        if module:
-            fields.update({field["name"]: field for field in module.get("inputs", [])})
-    changes = dict(payload.conditions)
-    group = changes.pop("group", None)
-    if group is not None and "work_category" not in changes:
-        defaults = fields["work_category"]["group_default"]
-        if group not in defaults:
-            raise HTTPException(status_code=422, detail=f"알 수 없는 공사 묶음입니다: {group}")
-        changes["work_category"] = defaults[group]
-    for name, value in changes.items():
-        if name not in fields or not _valid_for_field(value, fields[name]):
-            raise HTTPException(status_code=422, detail=f"바꿀 수 없는 조건 값입니다: {name}")
-    inputs = {**values["inputs"], **{name: str(value) if name == "project_scale" else value
-                                     for name, value in changes.items()}}
-    sources = {**values.get("input_sources", {}), **{name: "선택" for name in changes}}
-    config = {"configurable": {"thread_id": payload.thread_id}}
-    # Re-run gate and compute so changing quantity or a calculation input updates
-    # crew, workdays, pricing, aggregate totals, and export from one consistent state.
-    graph.update_state(config, {"inputs": inputs, "input_sources": sources}, as_node="gate")
-    return _build_response(payload.thread_id, graph.invoke(None, config))
-
-
 @app.get("/api/export/{thread_id}.xlsx")
 def export_xlsx(thread_id: str, authorization: str | None = Header(default=None),
                 x_guest_session: str | None = Header(default=None)) -> Response:
@@ -629,16 +563,12 @@ def export_xlsx(thread_id: str, authorization: str | None = Header(default=None)
             raise HTTPException(404, "대화를 찾을 수 없습니다.") from None
         with chat_storage.connection() as conn:
             chat_storage.owned(conn, conversation_id, user_id)
-            if _uses_dialogue(PostgresSaver(conn), conversation_id):
-                response = dialogue_service.export_response(build_dialogue_graph(PostgresSaver(conn)), conversation_id)
-            else:
-                response = _build_response(conversation_id, _finished_state(conversation_id, build_graph(PostgresSaver(conn))))
+            response = dialogue_service.export_response(build_dialogue_graph(PostgresSaver(conn)), conversation_id)
     else:
         guest = _guest(thread_id, x_guest_session)
         with guest["lock"]:
             _guest(thread_id, x_guest_session)
-            response = (dialogue_service.export_response(DIALOGUE, thread_id) if _uses_dialogue(GRAPH.checkpointer, thread_id)
-                        else _build_response(thread_id, _finished_state(thread_id)))
+            response = dialogue_service.export_response(DIALOGUE, thread_id)
     filename = quote(estimate_filename(response), safe="")
     return Response(build_xlsx(response),
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -771,7 +701,7 @@ def _consume_once(quota, claim: dict | None):
         return claim["usage"]
     # AGENT_MODE=tools만 DB의 요청별 차감 기록(chat_request_charges)으로 재시작·다른 인스턴스 재시도도 한 번만 차감한다.
     # 기존 모드는 이 테이블 없이 동작해야 한다(마이그레이션 전 배포 호환).
-    durable = claim and dialogue_service.enabled()
+    durable = bool(claim)
     used = usage_limits.consume(quota, claim["key"]) if durable else usage_limits.consume(quota)
     if claim:
         claim.update(charged=True, usage=used)
@@ -781,7 +711,7 @@ def _consume_once(quota, claim: dict | None):
 def _chat(payload: ChatRequest, request: Request, user_id: str | None, x_guest_session: str | None,
           started: float, claim: dict | None = None) -> dict:
     with accounts.guard(user_id), usage_limits.processing(user_id, client_ip(request)) as quota, \
-            capture_node_timings() as node_timings, answer_trace.capture(
+            answer_trace.capture(
                 request_id=payload.request_id, thread_id=payload.conversation_id or payload.thread_id,
                 conversation_id=payload.conversation_id, user_id=user_id,
                 environment=os.getenv('APP_ENVIRONMENT') or ('production' if os.getenv('K_SERVICE') else 'local'),
@@ -796,10 +726,9 @@ def _chat(payload: ChatRequest, request: Request, user_id: str | None, x_guest_s
                     guest = _guest(payload.thread_id, x_guest_session)
                     with guest["lock"]:
                         _guest(payload.thread_id, x_guest_session)
-                        free = (_uses_dialogue(GRAPH.checkpointer, payload.thread_id, payload)
-                                and dialogue_service.free_card_answer(DIALOGUE, payload.thread_id, payload.model_dump()))
+                        free = dialogue_service.free_card_answer(DIALOGUE, payload.thread_id, payload.model_dump())
                         used = usage_limits.status(*quota) if free else _consume_once(quota, claim)
-                        response = _chat_response(payload, free_card_answer=free)
+                        response = _dialogue_chat(payload, free_card_answer=free)
                         response["usage"] = used
                         guest["turns"].append((_guest_label(payload), copy.deepcopy(response)))
                 else:
@@ -812,7 +741,7 @@ def _chat(payload: ChatRequest, request: Request, user_id: str | None, x_guest_s
                     used = _consume_once(quota, claim)
                     payload = payload.model_copy(update={"thread_id": uuid4().hex})
                     answer_trace.set_thread_id(payload.thread_id)
-                    response = _chat_response(payload)
+                    response = _dialogue_chat(payload)
                     response["usage"] = used
                     with _GUEST_LOCK:
                         _GUESTS[response["thread_id"]] = {"secret": secret, "used": monotonic(), "lock": threading.Lock(),
@@ -822,10 +751,7 @@ def _chat(payload: ChatRequest, request: Request, user_id: str | None, x_guest_s
         except BaseException:
             answer_trace.finalize(failed=True)
             raise
-    response["timing"] = {
-        **{name: round(value, 1) for name, value in node_timings.items()},
-        "total_ms": round((perf_counter() - started) * 1000, 1),
-    }
+    response["timing"] = {"total_ms": round((perf_counter() - started) * 1000, 1)}
     return response
 
 
@@ -834,8 +760,8 @@ def _prune_guests():
         for expired, entry in list(_GUESTS.items()):
             if monotonic() - entry["used"] > _GUEST_TTL and entry["lock"].acquire(blocking=False):
                 try:
-                    GRAPH.checkpointer.delete_thread(expired)
-                    GRAPH.checkpointer.delete_thread(f"dlg:{expired}")
+                    CHECKPOINTER.delete_thread(expired)
+                    CHECKPOINTER.delete_thread(f"dlg:{expired}")
                     del _GUESTS[expired]
                 finally:
                     entry["lock"].release()
@@ -931,7 +857,7 @@ def import_guest(payload: GuestImportRequest, authorization: str | None = Header
             for source, destination, checkpoint in [
                     (source, destination, checkpoint)
                     for source, destination in ((payload.thread_id, target), (f"dlg:{payload.thread_id}", f"dlg:{target}"))
-                    for checkpoint in reversed(list(GRAPH.checkpointer.list({"configurable": {"thread_id": source}})))]:
+                    for checkpoint in reversed(list(CHECKPOINTER.list({"configurable": {"thread_id": source}})))]:
                 config = {"configurable": {"thread_id": destination, "checkpoint_ns": checkpoint.config['configurable'].get('checkpoint_ns', '')}}
                 if checkpoint.parent_config:
                     config['configurable']['checkpoint_id'] = checkpoint.parent_config['configurable']['checkpoint_id']
@@ -952,8 +878,8 @@ def import_guest(payload: GuestImportRequest, authorization: str | None = Header
         # Commit the complete transcript and state before disposing of guest memory.
         with _GUEST_LOCK:
             _GUESTS.pop(payload.thread_id, None)
-        GRAPH.checkpointer.delete_thread(payload.thread_id)
-        GRAPH.checkpointer.delete_thread(f"dlg:{payload.thread_id}")
+        CHECKPOINTER.delete_thread(payload.thread_id)
+        CHECKPOINTER.delete_thread(f"dlg:{payload.thread_id}")
     return {"id": target}
 
 
@@ -972,8 +898,8 @@ def delete_guest_conversation(thread_id: str, x_guest_session: str | None = Head
         _guest(thread_id, x_guest_session)
         if not answer_runs.delete_guest_thread(thread_id):
             raise HTTPException(503, "대화 기록을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.")
-        GRAPH.checkpointer.delete_thread(thread_id)
-        GRAPH.checkpointer.delete_thread(f"dlg:{thread_id}")
+        CHECKPOINTER.delete_thread(thread_id)
+        CHECKPOINTER.delete_thread(f"dlg:{thread_id}")
         with _GUEST_LOCK:
             _GUESTS.pop(thread_id, None)
     return Response(status_code=204)
@@ -1007,13 +933,11 @@ def _member_chat(payload: ChatRequest, user_id: str, quota, claim: dict | None =
             replay = {**duplicate["payload"], "usage": usage_limits.status(*quota)}
             replay.pop("execution", None)
             return replay
-        graph = build_graph(PostgresSaver(conn))
+        saver = PostgresSaver(conn)
         member_payload = payload.model_copy(update={"thread_id": conversation_id})
-        free = (_uses_dialogue(graph.checkpointer, conversation_id, payload)
-                and dialogue_service.free_card_answer(build_dialogue_graph(graph.checkpointer),
-                                                       conversation_id, member_payload.model_dump()))
+        free = dialogue_service.free_card_answer(build_dialogue_graph(saver), conversation_id, member_payload.model_dump())
         used = usage_limits.status(*quota) if free else _consume_once(quota, claim)
-        response = _chat_response(member_payload, graph, keep_thread=True, free_card_answer=free)
+        response = _dialogue_chat(member_payload, saver, free_card_answer=free)
         response["usage"] = used
         if response.get("status") != "ERROR":  # 실패 응답은 기록하지 않아 같은 request_id로 다시 실행할 수 있다
             if payload.replace_from is not None:  # 성공했을 때만 옛 기록을 지워, 실패하면 원래 기록이 남는다
@@ -1022,55 +946,10 @@ def _member_chat(payload: ChatRequest, user_id: str, quota, claim: dict | None =
         return response
 
 
-def _chat_response(payload: ChatRequest, graph=None, keep_thread=False, *, free_card_answer=False) -> dict:
+def _dialogue_chat(payload: ChatRequest, checkpointer=None, *, free_card_answer=False) -> dict:
+    """대화 한 턴. 턴 중 예외는 저장하지 않고 직전 확정 상태로 안내한다(설계 §8)."""
     answer_trace.persist_start()
-    if _uses_dialogue((graph or GRAPH).checkpointer, payload.thread_id, payload):
-        return _dialogue_chat(payload, graph, free_card_answer=free_card_answer)
-    graph = graph or GRAPH
-    if payload.conditions is not None:
-        return _change_conditions(payload, graph)
-    config = None
-    previous = None
-    if payload.thread_id:
-        candidate_config = {"configurable": {"thread_id": payload.thread_id}}
-        snapshot = graph.get_state(candidate_config)
-        if snapshot.next and not payload.restart:
-            config = candidate_config
-        elif snapshot.values:
-            previous = snapshot.values
-    if config is not None:
-        thread_id = payload.thread_id
-        resume = payload.answers if payload.answers else (payload.message or "")
-        state = graph.invoke(Command(resume=resume,
-                                     update={"basis_date": payload.basis_date.isoformat()}
-                                     if payload.basis_date else None), config)
-    else:
-        thread_id = payload.thread_id if previous is not None or keep_thread or payload.thread_id else uuid4().hex
-        config = {"configurable": {"thread_id": thread_id}}
-        initial = new_state(payload.message or "", payload.basis_date.isoformat()
-                            if payload.basis_date else None)
-        if previous is not None:
-            spec_id = previous.get("spec_id")
-            spec = load_specs().get(spec_id) if spec_id else None
-            work = _work_out(previous, spec)
-            amount = (previous.get("statement") or {}).get("totals", {}).get("contract_amount")
-            if amount is None:
-                amount = (previous.get("statement") or {}).get("totals", {}).get("전체 물량 기준 도급액(부가세 포함)")
-            initial["previous_context"] = {
-                "previous_route": previous.get("route"),
-                "work": work["title"] if work else None,
-                "result": f"도급액 {int(amount):,}원" if isinstance(amount, (int, float)) else None,
-            }
-            initial.update(inputs={}, input_sources={}, questions=[], reply="", result={},
-                           priced=None, statement=None, knowledge=None, answer_source="", llm_info={},
-                           route_confidence=None, route_reason="", route_source="rule")
-        state = graph.invoke(initial, config)
-    return _build_response(thread_id, state)
-
-
-def _dialogue_chat(payload: ChatRequest, graph=None, *, free_card_answer=False) -> dict:
-    """AGENT_MODE=tools 한 턴. 턴 중 예외는 저장하지 않고 직전 확정 상태로 안내한다(설계 §8)."""
-    dialogue_graph = DIALOGUE if graph is None else build_dialogue_graph(graph.checkpointer)
+    dialogue_graph = DIALOGUE if checkpointer is None else build_dialogue_graph(checkpointer)
     thread_id = payload.thread_id or uuid4().hex
     request = {"message": payload.message, "answers": payload.answers, "refs": payload.refs,
                "conditions": payload.conditions, "restart": payload.restart, "free_card_answer": free_card_answer,

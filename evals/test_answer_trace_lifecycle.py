@@ -67,7 +67,7 @@ def test_member_history_and_duplicate_hide_legacy_execution(local_member):
     with patch.object(chat_storage, 'identity', return_value=member), unrestricted_quota():
         restored = client.get(f'/api/conversations/{conversation}').json()
         assert 'execution' not in restored['messages'][1]['payload']
-        with patch.object(api, '_chat_response', side_effect=AssertionError('Duplicate reran agent')):
+        with patch.object(api, '_dialogue_chat', side_effect=AssertionError('Duplicate reran agent')):
             replay = client.post('/api/chat', json={'conversation_id': conversation, 'request_id': request,
                                                    'message': 'fixture'})
         assert replay.status_code == 200 and replay.json()['answer_id'] == answer
@@ -124,7 +124,7 @@ def test_guest_transfer_and_guest_delete_include_steps(local_member):
                 conn.execute('DELETE FROM public.answer_runs WHERE id=%s', (run,))
         for thread in threads:
             api._GUESTS.pop(thread, None)
-            api.GRAPH.checkpointer.delete_thread(thread)
+            api.CHECKPOINTER.delete_thread(thread)
 
 
 def test_account_removal_cascades_owned_and_failed_runs(local_member):

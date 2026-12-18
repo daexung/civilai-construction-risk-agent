@@ -53,7 +53,7 @@ def main() -> int:
     checks = []
     rename(TABLE, HIDDEN)
     try:
-        with patch.object(limits, "now", return_value=DAY), patch.object(api, "_chat_response", side_effect=fake_response):
+        with patch.object(limits, "now", return_value=DAY), patch.object(api, "_dialogue_chat", side_effect=fake_response):
             guest = {"X-Guest-Session": "compat-" + str(uuid4())}
             body = {"message": "콘크리트 품셈", "request_id": str(uuid4())}
             with TestClient(api.app) as http:

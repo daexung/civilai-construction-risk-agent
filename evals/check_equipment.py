@@ -14,8 +14,7 @@ sys.path.insert(0, str(ROOT))
 
 from backend.agent.nodes.fill import extract_inputs, fill  # noqa: E402
 from backend.agent.nodes.compute import compute  # noqa: E402
-from backend.agent.nodes.price import price  # noqa: E402
-from backend.agent.nodes.statement import statement  # noqa: E402
+from backend.agent.tools.calc.cost_statement import calculate_cost_statement  # noqa: E402
 from backend.agent.state import new_state  # noqa: E402
 from backend.agent.tools.calc.daily_crew import adjusted_daily_crew  # noqa: E402
 from backend.agent.tools.calc.price import price_unit, select_equipment_version, select_rate_version  # noqa: E402
@@ -77,7 +76,7 @@ def main() -> int:
     checks.append(("E13 근거", all(row["citations"] for row in priced_a["equipment_lines"])
                    and any(citation["section_no"] == "8-1-6" for citation in a_rows["펌프차 운전원"]["citations"])
                    and any(citation["section_no"] == "1-2-2" for citation in a_rows["펌프차 기계손료"]["citations"])))
-    # 원문 사례를 실제 compute→price→statement→API 응답 변환에 통과시킨다.
+    # 원문 사례를 실제 compute→단가→원가계산서→API 응답 변환에 통과시킨다.
     # HTTP 인증·사용량 DB 검사는 별도이며 이 오프라인 장비 회귀의 대상이 아니다.
     api_state = new_state("철근콘크리트 벽체 260㎥ 32m 펌프차로 타설 비용", "2026-10-01")
     api_state.update(spec_id=spec["id"], selection={"confirmed": True},
@@ -85,8 +84,11 @@ def main() -> int:
                                  "contractor_type": "종합건설업", "project_scale": "이 견적만"})
     api_state.update(compute(api_state))
     assert api_state["status"] == "COMPUTED", api_state.get("reason")
-    api_state.update(price(api_state))
-    api_state.update(statement(api_state))
+    priced = price_unit(spec, api_state["result"]["unit_lines"], select_rate_version(api_state["basis_date"]),
+                        api_state["inputs"], api_state["basis_date"])
+    sheet = calculate_cost_statement(priced, api_state["inputs"], api_state["basis_date"])
+    api_state.update(priced=priced, rate_version=priced["rate_version"], statement=sheet,
+                     status="PARTIAL" if sheet["status"] in ("PARTIAL", "UNCALCULATED") else "OK")
     computed = _build_response("equipment-regression", api_state)
     checks.append(("E14 계산→API 응답 변환 구성 금액", computed["status"] == "PARTIAL"
                    and [row["amount"] for row in computed["priced"]["equipment_lines"]]
