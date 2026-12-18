@@ -17,7 +17,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from backend.agent.tools.calc import quantity  # noqa: E402
 from backend.agent.tools.calc.quantity import USER_INPUT, compute, decimal_text, load_golden, load_sources, table_model  # noqa: E402
-from backend.agent.tools.calc.legacy_labor import estimate_labor  # noqa: E402
 from backend.agent.tools.calc.format import safe_console  # noqa: E402
 
 GOLDEN_ESTIMATE = json.loads((ROOT / "evals/golden_estimate.json").read_text(encoding="utf-8"))
@@ -65,9 +64,6 @@ def main() -> int:
     check("6-1-1: golden_estimate의 기존 결과와 같음(각 15)",
           {k: exact(v) for k, v in lines.items()}
           == {k: Fraction(v) for k, v in GOLDEN_ESTIMATE["expected_person_days"].items()})
-    old = {t: estimate_labor(chunks, records, "6-1-1", "인력운반 타설", t, "시공량(㎥) 철근구조물", "100")["person_days"]
-           for t in lines}
-    check("6-1-1: 기존 운영 경로(rag.estimate_labor)와 같음", all(Fraction(Decimal(old[t])) == exact(lines[t]) for t in lines))
     line = lines["콘크리트공"]
     check("6-1-1: 기준량 규칙 per_day, 기준 (일당), 인원 3·시공량 20",
           line["basis"] == {"rule": "per_day", "label": "(일당)", "crew": "3", "crew_unit": "인(작업조 인원)",

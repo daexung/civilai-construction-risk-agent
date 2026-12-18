@@ -1,10 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import './App.css';
 
-// Load the local estimate trial before the production chat bundle. Its route must
-// not run the chat's auth, usage, conversation, or analytics initialization.
 const ChatApp = lazy(() => import('./ChatApp'));
-const MultiTradeTrial = lazy(() => import('./components/MultiTradeTrial'));
 const HelpPage = lazy(() => import('./help/HelpPages'));
 
 export function ChatLoadingSkeleton() {
@@ -27,10 +24,6 @@ export function ChatLoadingSkeleton() {
   </main>;
 }
 
-function TrialLoadingFallback() {
-  return <main className="route-loading" role="status" aria-busy="true">시험 화면을 여는 중입니다</main>;
-}
-
 export default function App() {
   const [pathname, setPathname] = useState(window.location.pathname);
   useEffect(() => {
@@ -38,14 +31,13 @@ export default function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
-  const localTrial = process.env.REACT_APP_MULTI_TRADE_TRIAL === 'on' && pathname === '/estimate-trial';
   const publicPage = pathname.replace(/\/$/, '');
   if (publicPage === '/guide' || publicPage === '/examples') {
     return <Suspense fallback={<main role="status">안내 페이지를 여는 중입니다</main>}>
       <HelpPage page={publicPage === '/guide' ? 'guide' : 'examples'} />
     </Suspense>;
   }
-  return <Suspense fallback={localTrial ? <TrialLoadingFallback /> : <ChatLoadingSkeleton />}>
-    {localTrial ? <MultiTradeTrial /> : <ChatApp />}
+  return <Suspense fallback={<ChatLoadingSkeleton />}>
+    <ChatApp />
   </Suspense>;
 }
